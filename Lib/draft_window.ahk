@@ -114,6 +114,13 @@ class DraftWin {
     static _Build() {
         if this._gui
             return
+        libDir := A_ScriptDir "\Lib"
+        htmlPath := libDir "\draft_window.html"
+        dllPath := libDir "\webview2\" (A_PtrSize * 8) "bit\WebView2Loader.dll"
+        if !FileExist(htmlPath)
+            throw Error("下書き画面の HTML が見つかりません。`n" htmlPath)
+        if !FileExist(dllPath)
+            throw Error("WebView2Loader.dll が見つかりません。`n" dllPath)
         s := A_ScreenDPI / 96
         g := Gui("+AlwaysOnTop +Resize -DPIScale +MinSize" Round(480 * s) "x" Round(320 * s), "下書き（AI チャットへの指示など）　Ctrl+P / Ctrl+N：履歴")
         g.OnEvent("Size", (o, minMax, w, h) => (minMax != -1 && this._wvc) ? this._wvc.Fill() : 0)
@@ -122,7 +129,7 @@ class DraftWin {
         g.Show("Hide w" Round(780 * s) " h" Round(560 * s))
         try {
             dataDir := EnvGet("LOCALAPPDATA") "\my_autohotkey_env\webview2"
-            wvc := WebView2.CreateControllerAsync(g.Hwnd, 0, dataDir).await2(20000)
+            wvc := WebView2.CreateControllerAsync(g.Hwnd, 0, dataDir, , dllPath).await2(20000)
         } catch as e {
             g.Destroy()
             throw e
@@ -133,7 +140,7 @@ class DraftWin {
         wvc.Fill()
         this._msgToken := this._wv.WebMessageReceived((sender, args) => this._OnMessage(args.TryGetWebMessageAsString()))
         this._navToken := this._wv.NavigationCompleted((sender, args) => this._OnNavDone())
-        this._wv.Navigate("file:///" StrReplace(A_LineFile "\..\draft_window.html", "\", "/"))
+        this._wv.Navigate("file:///" StrReplace(htmlPath, "\", "/"))
     }
 
     static _OnNavDone() {

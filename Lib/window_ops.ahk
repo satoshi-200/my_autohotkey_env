@@ -59,6 +59,51 @@ QM_OpenScriptInCode() {
         Run(A_ScriptDir)
 }
 
+QM_ExitScript() {
+    if (MsgBox("実行中のスクリプトを終了しますか？", "AutoHotkey", "OKCancel Icon? Default2") = "OK")
+        ExitApp()
+}
+
+QM_CompileScript() {
+    title := "コンパイルの実行"
+    if A_IsCompiled {
+        MsgBox("コンパイルするには、main.ahk を AutoHotkey で起動してください。", title, "Icon!")
+        return
+    }
+
+    SplitPath(A_AhkPath, , &ahkDir)
+    compiler := ""
+    for path in [ahkDir "\..\Compiler\Ahk2Exe.exe", ahkDir "\Compiler\Ahk2Exe.exe"
+        , A_ProgramFiles "\AutoHotkey\Compiler\Ahk2Exe.exe"] {
+        if FileExist(path) {
+            compiler := path
+            break
+        }
+    }
+    if (compiler = "") {
+        MsgBox("Ahk2Exe が見つかりません。AutoHotkey Dash の「Compile」からインストールしてください。", title, "Icon!")
+        return
+    }
+
+    output := A_ScriptDir "\main.exe"
+    if FileExist(output) && (MsgBox("次のファイルを上書きしますか？`n" output, title, "OKCancel Icon? Default2") != "OK")
+        return
+
+    cmd := Format('"{1}" /in "{2}" /out "{3}" /base "{4}" /cp 65001 /compress 0'
+        , compiler, A_ScriptFullPath, output, A_AhkPath)
+    try code := RunWait(cmd, A_ScriptDir)
+    catch as e {
+        MsgBox("Ahk2Exe を起動できませんでした。`n" e.Message, title, "Icon!")
+        return
+    }
+    if (code != 0 || !FileExist(output)) {
+        detail := (code != 0) ? "終了コード: " code : "出力ファイルが見つかりません。"
+        MsgBox("コンパイルに失敗しました。`n" detail, title, "Icon!")
+        return
+    }
+    UI_Tip("コンパイルしました`n" output, 3000)
+}
+
 ; 個人のパスを書かないよう、利用者のフォルダと利用者名から組み立てる
 QM_BackupRoot() => EnvGet("USERPROFILE") "\Box\" A_UserName "\20_開発・効率化\autohotkey\backup"
 QM_BackupLocalDir() => EnvGet("USERPROFILE") "\Desktop\my_autohotkey_env-main"

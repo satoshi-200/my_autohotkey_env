@@ -133,11 +133,11 @@ Km_BuildHtml() {
         Km_Layer("短押し", [], "変換・無変換・Space を単独で押して離したとき（押している間に組み合わせを使わなかったとき）に働く。元のキーの働きは置き換わる", Km_ParseHotkeys(hold, hf), "hotkey", "", hf),
         Km_Layer("特殊", [], "基本のキーボード入力では使わない、単独で働くキー（修飾キーとの組み合わせを含む）。Logi Options+ などの外部ツールのボタンから呼ぶ用の押しにくい組み合わせ。Caps は入力待ちの起点", Km_ParseHotkeys(lead, lf), "hotkey", "", lf)]
     hist := Km_HistLoad()
-    json := "{`"layers`":["
+    json := "{`"readOnly`":" (A_IsCompiled ? "true" : "false") ",`"layers`":["
     for i, ly in layers
         json .= (i > 1 ? "," : "") Km_LayerJson(ly, hist)
     json .= "],`"settings`":" Set_Json(hist) ",`"qm`":" Qmv_Json(hist) "}"
-    return StrReplace(FileRead(A_LineFile "\..\keymap_view.html", "UTF-8"), "__DATA__", json)
+    return StrReplace(FileRead(KP_Root() "\Lib\keymap_view.html", "UTF-8"), "__DATA__", json)
 }
 
 Km_KeymapDir() => KP_Dir()
@@ -370,7 +370,8 @@ Km_ShowWindow(path) {
     g.Show("x" (l + (r - l - w) // 2) " y" (t + (b - t - h) // 2) " w" w " h" h)
     try {
         dataDir := EnvGet("LOCALAPPDATA") "\my_autohotkey_env\webview2"
-        wvc := WebView2.CreateControllerAsync(g.Hwnd, 0, dataDir).await2(20000)
+        dllPath := KP_Root() "\Lib\webview2\" (A_PtrSize * 8) "bit\WebView2Loader.dll"     ; exe 版では WebView2.ahk の既定の探し方が使えない
+        wvc := WebView2.CreateControllerAsync(g.Hwnd, 0, dataDir, , dllPath).await2(20000)
     } catch as e {
         g.Destroy()
         throw e
@@ -421,6 +422,8 @@ Km_OnMessage(sender, args) {
 
 Km_HandleMessage(msg) {
     parts := StrSplit(msg, KM_SEP)
+    if A_IsCompiled
+        return
     if (parts.Length = 7 && parts[1] = "save")
         res := Km_Save(parts[2], parts[3], parts[4], Integer(parts[5]), parts[6], parts[7])
     else if (parts.Length = 6 && parts[1] = "add")

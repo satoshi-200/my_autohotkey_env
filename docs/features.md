@@ -99,8 +99,15 @@ z:F10  x:F1  c:F2  v:F3
 
 Esc・CapsLock・ほかの場所のクリックで閉じる。機能の追加方法は `development.md` と `Lib/quick_menu.ahk` 冒頭のコメント。
 
+AutoHotkey の「コンパイルの実行」は、Ahk2Exe で `main.ahk` と同じフォルダに `main.exe` を作る。既存の `main.exe` は上書き前に確認する。生成した実行ファイルは自動で起動しない。
+
+「実行中のスクリプトを終了」は、確認後、このクイックメニューを開いたプロセスだけを終了する。
+
+exe 版ではキー割り当て・設定の画面は未対応。確認・編集には `main.ahk` 版を使う（[調査結果](development.md#コンパイル版の既知の制約)）。
+
 ## AI 下書きウィンドウ / Draft Window（`Lib/draft_window.ahk`）
 AI チャットへの指示など、長い文章を落ち着いて書くための小窓（Caps → m、クイックメニューの P → D）。開くたびに作り、閉じると壊す（常駐させない。開くのに 0.5〜1 秒かかる）。
+- exe 版でも使えるが、exe と同じフォルダに `Lib\draft_window.html` と `Lib\webview2` の対応する DLL が必要。exe 単体では開けない。
 - Enter は改行。**Ctrl+Enter** で「元のウィンドウへ貼り付け」（設定 `DRAFT_CONFIRM` で「コピーだけ」にできる）、**Ctrl+Shift+Enter** でもう一方。送信は自分で行う。
 - Esc・×・Caps → m でもう一度押す：閉じる。書きかけはメモリ上に残り、次に開くと続きから書ける（ファイルには保存しない。スクリプトの再読み込みで消える）。
 - Ctrl+P / Ctrl+N（Ctrl+↑ / Ctrl+↓ も可）：確定した下書きの履歴（メモリ上、`DRAFT_HISTORY_MAX` 件）をさかのぼる。いちばん新しいところを越えると、書いていた内容に戻る。

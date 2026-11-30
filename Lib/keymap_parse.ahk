@@ -11,7 +11,10 @@
 ; 表の書き方を変えるときは、ここだけを直す
 ;==============================================================================
 
-KP_Dir() => RegExReplace(A_LineFile, "\\Lib\\[^\\]+$") "\keymap"
+; リポジトリのルート。exe 版では A_LineFile が埋め込みのリソース名（*#1）になるので、exe のあるフォルダを使う（Lib・keymap を一緒に置く前提）
+KP_Root() => A_IsCompiled ? A_ScriptDir : RegExReplace(A_LineFile, "\\Lib\\[^\\]+$")
+
+KP_Dir() => KP_Root() "\keymap"
 
 KP_Read(name) => FileRead(KP_Dir() "\" name, "UTF-8")
 

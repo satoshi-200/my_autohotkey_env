@@ -83,7 +83,7 @@ SET_DEFS := [
     Set_Def("PowerPoint", "Lib\powerpoint_pack.ahk", "PPT_SHOW_LEGACY", "従来機能（整列・等間隔など）をクイックメニューに出す", "bool"),
     Set_Def("AutoHotkey", "Lib\window_ops.ahk", "BACKUP_KEEP", "Box に残すバックアップの数（超えたら古いものから消す。0 で消さない）", "int", 0, 1000)]
 
-Set_Root() => RegExReplace(A_LineFile, "\\Lib\\[^\\]+$")
+Set_Root() => KP_Root()
 
 Set_IsEditableFile(file) {
     for d in SET_DEFS

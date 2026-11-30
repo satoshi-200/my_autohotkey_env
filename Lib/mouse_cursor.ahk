@@ -294,8 +294,31 @@ class MouseBoost {
 
     static Start() {
         OnMessage(0x00FF, (w, l, *) => this._OnInput(l))   ; WM_INPUT
+        OnMessage(0x0218, (w, l, *) => this._PowerBroadcast(w, l))
         OnExit((*) => (DllCall("ClipCursor", "Ptr", 0), 0))
         SetTimer(() => this._Check(), 10)
+    }
+
+    static _PowerBroadcast(event, *) {
+        ; スリープ直後や電源の切り替え（ドッキングなど）の前後は、Raw Input やキー離し通知が失われることがある。
+        if (event = 0x7 || event = 0x12 || event = 0xA)   ; PBT_APMRESUMESUSPEND / PBT_APMRESUMEAUTOMATIC / PBT_APMPOWERSTATUSCHANGE
+            SetTimer(() => this._RecoverAfterSleep(event), -250)
+    }
+
+    static _RecoverAfterSleep(event := 0) {
+        ; 押されたままの状態が残っていたかを、あとで調べられるように記録する
+        try FileAppend(FormatTime(, "yyyy-MM-dd HH:mm:ss") " power=0x" Format("{:X}", event)
+            . " shiftHold=" ShiftHold_on " drag=" Mouse_dragging " hold=" Mouse_holdKey " wait=" IH_waiting
+            . " LShift=" GetKeyState("LShift") " LButton=" GetKeyState("LButton") " Ctrl=" GetKeyState("Ctrl") "`n"
+            , A_Temp "\ahk_recover.log", "UTF-8")
+        this._SetScroll(false)
+        Mouse_ReleaseTransient()
+        IH_ResetAfterPowerResume()
+        ShiftHold_Stop()
+        if this._on {
+            this._Register(false)
+            this._Register(true)
+        }
     }
 
     static _Check() {
@@ -516,6 +539,22 @@ Mouse_HoldCheck() {
     }
     Mouse_holdKey := ""
 }
+
+; スリープやスクリプト終了で離し通知を失った場合でも、人工的な押下を戻す
+Mouse_ReleaseTransient() {
+    global Mouse_holdKey, Mouse_holdDown, Mouse_holdCtrl, Mouse_dragging
+    if (Mouse_holdDown || Mouse_dragging)
+        Click("Up")
+    if Mouse_holdCtrl
+        SendInput("{Ctrl up}")
+    Mouse_holdKey := ""
+    Mouse_holdDown := false
+    Mouse_holdCtrl := false
+    Mouse_dragging := false
+    SetTimer(Mouse_HoldCheck, 0)
+}
+
+OnExit((*) => Mouse_ReleaseTransient())
 
 #HotIf Mouse_IsDragging() && !IH_waiting
 Esc:: Mouse_CancelDrag()

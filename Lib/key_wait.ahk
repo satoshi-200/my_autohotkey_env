@@ -19,6 +19,15 @@ IH_waiting := false
 IH_TIMEOUT_SEC := 10                      ; この秒数キー入力がなければ入力待ちをキャンセル
 IH_forcedKey := ""                        ; InputHook に届かないキー（「A & B」の A）をホットキーから渡す
 
+IH_ResetAfterPowerResume() {
+    global IH_waiting, IH_forcedKey
+    if !IH_hook.InProgress
+        return
+    IH_hook.Stop()
+    IH_waiting := false
+    IH_forcedKey := ""
+}
+
 ; Esc・Caps で終了、一定時間でタイムアウト（各モードの KeyOpt でも消えない）
 IH_hook.Timeout := IH_TIMEOUT_SEC
 IH_hook.KeyOpt("{Esc}{sc03A}", "ES")

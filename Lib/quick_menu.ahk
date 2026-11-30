@@ -219,9 +219,11 @@ class QuickPalette {
 
         ;--- AutoHotkey（このスクリプト）-----------------------------------------
         this.Add("A", "R", "reload",       "スクリプトを再読み込み",        (*) => Reload(), "ahk")
+        this.Add("A", "X", "script-exit",  "実行中のスクリプトを終了",      (*) => QM_ExitScript(), "ahk exit quit shuryo")
+        this.Add("A", "C", "compile",      "コンパイルの実行",              (*) => QM_CompileScript(), "ahk ahk2exe compile exe konpairu")
         this.Add("A", "K", "keymap",       "キー割り当て・設定（JIS 配列）",   (*) => Keymap_Show(), "keyboard layout kiihaiti wariate settei config")
         this.Add("A", "S", "scriptdir",    "スクリプトのフォルダ",          (*) => Run(A_ScriptDir), "folder ahk")
-        this.Add("A", "C", "vscode",       "スクリプトを VS Code で開く",   (*) => QM_OpenScriptInCode(), "code ahk")
+        this.Add("A", "V", "vscode",       "スクリプトを VS Code で開く",   (*) => QM_OpenScriptInCode(), "code ahk")
         this.Add("A", "B", "backup",       "スクリプトを Box にバックアップ", (*) => QM_BackupScript(), "ahk backup box hozon")
         this.Add("A", "L", "restore",      "Box の最新バックアップをデスクトップに展開", (*) => QM_BackupRestore(), "ahk backup box restore local tenkai")
 

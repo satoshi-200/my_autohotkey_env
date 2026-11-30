@@ -141,7 +141,7 @@ kb.style.width = (18.5 * U) + "px";
 kb.style.height = (6.4 * U) + "px";
 
 // アプリ（WebView2）の中で開いているときだけ、編集できる。ブラウザで開いたときは表示のみ
-var host = (window.chrome && window.chrome.webview) ? window.chrome.webview : null;
+var host = (!DATA.readOnly && window.chrome && window.chrome.webview) ? window.chrome.webview : null;
 if (host) document.body.className = "can-edit";
 else document.getElementById("foot-edit").style.display = "none";
 
