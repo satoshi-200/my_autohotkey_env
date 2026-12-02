@@ -62,7 +62,7 @@ z:F10  x:F1  c:F2  v:F3
 
 ## アプリ専用のモード（カタカナひらがな、`keymap/leader_keys.ahk` の `Leader_Kana`、`Lib/outlook_mail.ahk`）
 - カタカナひらがなキーを押して離すと、前面のアプリ専用の機能を選ぶ入力待ちになる。次の 1 キーはアプリごとに別の表（`Leader_KanaOutlook` など）で選ぶ。ほかのアプリでは「機能がない」と出る。クイックメニューの「アプリ特有機能」（E）にも同じ機能が同じキーで並ぶ（前面のアプリの項目だけ出る）。
-  - Outlook：`s`（Select）メール選択モード、`f`（Free）空き時間をコピー（`Lib/outlook_free_time.ahk`）
+  - Outlook：`s`（Select）メール選択モード、`f`（Free）空き時間をコピー、`g`（Group）関係者との共通の空き時間をコピー（`Lib/outlook_free_time.ahk`）
   - PowerPoint・Word・Excel：`e`（Edit）図形編集モード
   - VS Code：`f`（Fold）で折りたたみの入力待ち（ツールチップ）。次の 1 キー：`f` 切り替え（かな → f → f）、`e` すべて展開・`w` すべて折りたたむ、`d` 再帰的に展開・`s` 再帰的に折りたたむ（折りたたむと展開は隣り合うキーに対で置く。VS Code の Ctrl+K の 2 段階ショートカットを送る）
   - Obsidian：`f` でリンク選択（`Lib/obsidian_mode.ahk`。リンク選択のプラグインのホットキー `OBSIDIAN_LINK_HOTKEY`、既定 Ctrl+J を送る。Vimium C の `f` と同じ）

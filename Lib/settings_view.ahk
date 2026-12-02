@@ -86,7 +86,7 @@ SET_DEFS := [
     Set_Def("Outlook 空き時間", "Lib\outlook_free_time.ahk", "OFT_LUNCH_ENABLED", "昼休みを空き時間から除く", "bool"),
     Set_Def("Outlook 空き時間", "Lib\outlook_free_time.ahk", "OFT_LUNCH_START", "昼休みの始まり（H:mm）", "text"),
     Set_Def("Outlook 空き時間", "Lib\outlook_free_time.ahk", "OFT_LUNCH_END", "昼休みの終わり（H:mm）", "text"),
-    Set_Def("Outlook 空き時間", "Lib\outlook_free_time.ahk", "OFT_DAYS", "呼び出したときの日数（営業日）", "int", 1, 60),
+    Set_Def("Outlook 空き時間", "Lib\outlook_free_time.ahk", "OFT_DAYS", "呼び出したときの日数（営業日。共通の空き時間も同じ）", "int", 1, 60),
     Set_Def("Outlook 空き時間", "Lib\outlook_free_time.ahk", "OFT_MIN_SLOT", "呼び出したときの最低限の時間 [分]（30 分単位。30～210）", "int", 30, 210),
     Set_Def("Outlook 空き時間", "Lib\outlook_free_time.ahk", "OFT_BUFFER", "予定の前後に空ける時間 [分]", "int", 0, 120),
     Set_Def("Outlook 空き時間", "Lib\outlook_free_time.ahk", "OFT_TENTATIVE_FREE", "「仮の予定」を空きとして扱う", "bool"),

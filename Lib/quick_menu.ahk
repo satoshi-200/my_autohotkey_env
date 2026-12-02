@@ -233,6 +233,7 @@ class QuickPalette {
 
         ;--- アプリ特有機能（前面のアプリの項目だけ表示。キーはかなキーの表 keymap\leader_keys.ahk の Leader_Kana○○ と同じにする）---
         this.Add("E", "F", "outlook-free-time", "Outlook：空き時間をコピー", (*) => OutlookFreeTime_Run(), "outlook schedule free time calendar yotei", "outlook")
+        this.Add("E", "G", "outlook-group-free-time", "Outlook：関係者との共通の空き時間をコピー", (*) => OutlookFreeTime_RunGroup(), "outlook schedule free time group common calendar yotei kyoutuu", "outlook")
         this.Add("E", "S", "outlook-mail-select", "Outlook：メール選択モード", (*) => OutlookMail_SelectMode(), "outlook mail select", "outlook")
         this.Add("E", "E", "office-shape-edit", "Office：図形編集モード（大きさ・移動・回転）", (*) => Office_EditStart(), "office powerpoint word excel slide shape edit zukei henshu", "office")
         this.Add("E", "F", "vscode-fold", "VS Code：折りたたみ・展開", (*) => Leader_KanaVSCodeFold(), "vscode fold unfold tatami tenkai", "vscode")

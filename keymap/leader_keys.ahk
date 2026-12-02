@@ -5,7 +5,7 @@
 ;   CapsLock          … Leader_Caps()
 ;   Space + F         … Leader_SpaceF()   （hold_keys.ahk の Space レイヤーから呼ぶ）
 ;   Space + A         … Leader_SpaceA()   （同上）
-;   カタカナひらがな  … Leader_Kana()     （前面のアプリ専用の機能。次の 1 キーで選ぶ。Outlook：s メール選択・f 空き時間、Office：e 図形編集、VS Code：f 折りたたみ、Obsidian：f リンク選択。クイックメニューの「アプリ特有機能」と同じキー）
+;   カタカナひらがな  … Leader_Kana()     （前面のアプリ専用の機能。次の 1 キーで選ぶ。Outlook：s メール選択・f 空き時間・g 共通の空き時間、Office：e 図形編集、VS Code：f 折りたたみ、Obsidian：f リンク選択。クイックメニューの「アプリ特有機能」と同じキー）
 ;   Caps → Caps       … VimiumC_ShowHints()（Vimium C 風ヒント。表示中に左 Shift で Caps → Caps → LShift = カーソル移動モード、無変換で Ctrl+クリック、変換で右クリック、Space で移動だけ）
 ;   Caps → Space      … IME 半角英数、Caps → 無変換 … Shift 長押しモード、Caps → 変換 … 次の 1 文字を大文字に
 ;
@@ -309,7 +309,8 @@ Leader_Kana() {
 Leader_KanaOutlook() {
     static keys := Leader_Keys(
         "s",  OutlookMail_SelectMode,               ; メール選択モード（Select）
-        "f",  OutlookFreeTime_Run)                  ; 空き時間をコピー（Free）
+        "f",  OutlookFreeTime_Run,                  ; 空き時間をコピー（Free）
+        "g",  OutlookFreeTime_RunGroup)             ; 関係者との共通の空き時間をコピー（Group）
     Leader_Run("かな：Outlook", keys)
 }
 
