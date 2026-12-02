@@ -101,7 +101,8 @@ class QuickPalette {
         {key: "F", name: "フォルダ・アプリ"},
         {key: "A", name: "AutoHotkey"},
         {key: "P", name: "AI・プロンプト"},
-        ; {key: "V", name: "VS Code の折りたたみ"},   ; 外してある（アプリ専用の項目を並べないため）
+        {key: "E", name: "アプリ特有機能"},
+        ; {key: "V", name: "VS Code の折りたたみ"},   ; 旧カテゴリ（折りたたみ項目は E に統合）
         {key: "O", name: "Office"}]
 
     static Items := []
@@ -110,7 +111,7 @@ class QuickPalette {
     static _count  := Map()     ; tag → 使用回数（USAGE_FILE に保存）
     static _view   := []        ; パレットの ListView の行番号 → 項目
     static _target := 0         ; パレット／メニューを開く前にアクティブだったウィンドウ
-    static _hostId := ""       ; そのウィンドウが Office のアプリなら "ppt" / "word" / "excel"（項目をアプリで絞る用）
+    static _hostId := ""       ; 前面アプリの識別子（Office / Outlook / VS Code / Obsidian の項目を絞る用）
 
     ; クイックメニューの状態（画面は QM_ListPopup）
     static _menu   := 0         ; QM_ListPopup
@@ -230,6 +231,13 @@ class QuickPalette {
         ;--- AI・プロンプト（AI チャットへの指示を書く補助。Lib\draft_window.ahk）------------------------------
         this.Add("P", "D", "ai-draft",    "下書きウィンドウ（Ctrl+Enter で元のウィンドウへ貼り付け）", (*) => Draft_Show(), "ai chat prompt copilot shitagaki kakidashi")
 
+        ;--- アプリ特有機能（前面のアプリの項目だけ表示。キーはかなキーの表 keymap\leader_keys.ahk の Leader_Kana○○ と同じにする）---
+        this.Add("E", "F", "outlook-free-time", "Outlook：空き時間をコピー", (*) => OutlookFreeTime_Run(), "outlook schedule free time calendar yotei", "outlook")
+        this.Add("E", "S", "outlook-mail-select", "Outlook：メール選択モード", (*) => OutlookMail_SelectMode(), "outlook mail select", "outlook")
+        this.Add("E", "E", "office-shape-edit", "Office：図形編集モード（大きさ・移動・回転）", (*) => Office_EditStart(), "office powerpoint word excel slide shape edit zukei henshu", "office")
+        this.Add("E", "F", "vscode-fold", "VS Code：折りたたみ・展開", (*) => Leader_KanaVSCodeFold(), "vscode fold unfold tatami tenkai", "vscode")
+        this.Add("E", "F", "obsidian-links", "Obsidian：リンク選択", (*) => Obsidian_LinkHints(), "obsidian link select", "obsidian")
+
         ;--- VS Code（折りたたみ・展開。メニューから外してある。戻すときは Cats の V も）---
         ; this.Add("V", "T", "fold-toggle",      "折りたたみ／展開を切り替え", (*) => QM_VSCodeChord("^l"), "vscode tatami tenkai")
         ; this.Add("V", "Q", "fold-recursive",   "再帰的に折りたたむ",         (*) => QM_VSCodeChord("^[", 100), "vscode tatami")
@@ -239,7 +247,6 @@ class QuickPalette {
 
         ;--- Office（Lib\office_common.ahk と powerpoint_pack.ahk。前面のアプリのものだけがメニューに出る）---------
         ; 最後の引数が対象アプリ："office"（Office のどれでも）/ "ppt" / "word" / "excel"。省くとどこでも
-        this.Add("O", "F", "office-shape-edit", "図形編集モード（大きさ・移動・回転）", (*) => Office_EditStart(), "office powerpoint word excel slide shape edit zukei henshu", "office")
         if PPT_SHOW_LEGACY {
         this.Add("O", "L", "ppt-left",      "左にそろえる",                  (*) => Ppt_Align("left"), "powerpoint slide align seiretsu", "ppt")
         this.Add("O", "R", "ppt-right",     "右にそろえる",                  (*) => Ppt_Align("right"), "powerpoint slide align seiretsu", "ppt")
@@ -276,11 +283,21 @@ class QuickPalette {
         return ""
     }
 
-    ; メニュー・パレットを開く前のウィンドウを記憶し、それが Office のアプリかを調べる
+    ; メニュー・パレットを開く前のウィンドウとアプリを記憶する
     static _SetTarget(hwnd) {
         this._target := hwnd
-        h := Office_HostOf(hwnd)
-        this._hostId := IsObject(h) ? h.id : ""
+        processName := hwnd ? StrLower(WinGetProcessName("ahk_id " hwnd)) : ""
+        switch processName {
+            case "outlook.exe":
+                this._hostId := "outlook"
+            case "code.exe":
+                this._hostId := "vscode"
+            case "obsidian.exe":
+                this._hostId := "obsidian"
+            default:
+                h := Office_HostOf(hwnd)
+                this._hostId := IsObject(h) ? h.id : ""
+        }
     }
 
     ; 項目を出すか。対象アプリを指定した項目は、そのアプリが前面だったときだけ
@@ -565,8 +582,8 @@ class QuickPalette {
         this._menu.Open()
     }
 
-    ; 現在の階層の一覧を表示する
-    static _MenuRender() {
+    ; 現在の階層の一覧を表示する。selectKey を指定すると、そのキーの行を選ぶ（カテゴリ一覧に戻るとき、いたカテゴリの行へ）
+    static _MenuRender(selectKey := "") {
         lv := this._menu.lv
         lv.Opt("-Redraw")
         lv.Delete()
@@ -590,7 +607,14 @@ class QuickPalette {
                 }
         }
         lv.Opt("+Redraw")
-        lv.Modify(1, "Select Focus")
+        row := 1
+        if (selectKey != "")
+            for i, v in this._mView
+                if (v.key = selectKey) {
+                    row := i
+                    break
+                }
+        lv.Modify(row, "Select Focus Vis")
         this._menu.Fit(this._mView.Length)
     }
 
@@ -622,8 +646,9 @@ class QuickPalette {
         switch vk {
             case 0x08, 0x25:                                     ; BS / ←：カテゴリ一覧に戻る
                 if (this._mLevel != "") {
+                    back := this._mLevel
                     this._mLevel := ""
-                    this._MenuRender()
+                    this._MenuRender(back)
                 }
                 return 0
             case 0x27:                                           ; →：カテゴリに入る

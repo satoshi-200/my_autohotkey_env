@@ -9,6 +9,7 @@
 #Include %A_LineFile%\..\mouse_cursor.ahk
 
 BACKUP_KEEP := 10                                  ; Box に残すバックアップの数（超えたら古いものから消す。0 で消さない）
+QM_BACKUP_JOB := ""
 
 ;--- ウィンドウ ---------------------------------------------------------------
 QM_ToggleTopmost() {
@@ -108,21 +109,78 @@ QM_CompileScript() {
 QM_BackupRoot() => EnvGet("USERPROFILE") "\Box\" A_UserName "\20_開発・効率化\autohotkey\backup"
 QM_BackupLocalDir() => EnvGet("USERPROFILE") "\Desktop\my_autohotkey_env-main"
 
-; Box 同期フォルダへ日時付きでフォルダごとコピーする
+; Box 同期フォルダへのバックアップを別プロセスで開始する（コピー中も AHK を使える）
 QM_BackupScript() {
+    global QM_BACKUP_JOB, BACKUP_KEEP
+    if IsObject(QM_BACKUP_JOB) {
+        UI_Tip("バックアップはすでに実行中です")
+        return
+    }
+
     root := QM_BackupRoot()
     if !DirExist(root) {
         MsgBox("バックアップ先が見つかりません。`n" root, "バックアップ", "Icon!")
         return
     }
-    dest := root "\autohotkey_" FormatTime(, "yyyyMMdd_HHmmss")
-    try DirCopy(A_ScriptDir, dest)
-    catch as e {
-        MsgBox("コピーに失敗しました。`n" e.Message, "バックアップ", "Icon!")
+    stamp := A_Now
+    loop {
+        dest := root "\autohotkey_" FormatTime(stamp, "yyyyMMdd_HHmmss")
+        if !DirExist(dest)
+            break
+        stamp := DateAdd(stamp, 1, "Seconds")
+    }
+    worker := A_ScriptDir "\Lib\backup_worker.ps1"
+    if !FileExist(worker) {
+        MsgBox("バックアップ処理のファイルが見つかりません。`n" worker, "バックアップ", "Icon!")
         return
     }
-    n := QM_BackupPrune(root)
-    UI_Tip("バックアップしました`n" dest (n ? "`n古いもの " n " 件を削除" : ""), 3000)
+    resultFile := A_Temp "\ahk_backup_" DllCall("GetCurrentProcessId", "UInt") "_" A_TickCount ".result"
+    command := Format('powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{1}" -SourcePath "{2}" -Destination "{3}" -BackupRoot "{4}" -Keep {5} -ResultFile "{6}"'
+        , worker, A_ScriptDir, dest, root, BACKUP_KEEP, resultFile)
+    QM_BACKUP_JOB := {starting: true}
+    try {
+        Run(command, A_ScriptDir, "Hide", &pid)
+    }
+    catch as e {
+        QM_BACKUP_JOB := ""
+        MsgBox("バックアップ処理を開始できませんでした。`n" e.Message, "バックアップ", "Icon!")
+        return
+    }
+    timer := QM_BackupPoll.Bind(resultFile, pid, dest)
+    QM_BACKUP_JOB := {result: resultFile, pid: pid, timer: timer}
+    SetTimer(timer, 500)
+    UI_Tip("バックアップを開始しました。処理中もスクリプトを使えます")
+}
+
+QM_BackupPoll(resultFile, pid, dest) {
+    global QM_BACKUP_JOB
+    if FileExist(resultFile) {
+        try {
+            result := FileRead(resultFile, "UTF-8")
+            FileDelete(resultFile)
+        } catch as e {
+            SetTimer(QM_BACKUP_JOB.timer, 0)
+            QM_BACKUP_JOB := ""
+            MsgBox("バックアップ結果を読み取れませんでした。`n" e.Message, "バックアップ", "Icon!")
+            return
+        }
+        SetTimer(QM_BACKUP_JOB.timer, 0)
+        QM_BACKUP_JOB := ""
+        fields := StrSplit(result, "`n")
+        if (fields[1] = "OK") {
+            removed := (fields.Length >= 2 && fields[2] != "") ? Integer(fields[2]) : 0
+            UI_Tip("バックアップしました`n" dest (removed ? "`n古いもの " removed " 件を削除" : ""), 3000)
+        } else {
+            detail := (fields.Length >= 2) ? Trim(fields[2], "`r`n") : "詳細を取得できませんでした。"
+            MsgBox("コピーまたは古いバックアップの整理に失敗しました。`n" detail, "バックアップ", "Icon!")
+        }
+        return
+    }
+    if !ProcessExist(pid) {
+        SetTimer(QM_BACKUP_JOB.timer, 0)
+        QM_BACKUP_JOB := ""
+        MsgBox("バックアップ処理が結果を返さずに終了しました。`n" dest, "バックアップ", "Icon!")
+    }
 }
 
 ; 日時付きのバックアップのフォルダ名を古い順に返す
@@ -132,21 +190,6 @@ QM_BackupList(root) {
         if RegExMatch(A_LoopFileName, "^autohotkey_\d{8}_\d{6}$")
             names .= (names = "" ? "" : "`n") A_LoopFileName
     return (names = "") ? [] : StrSplit(Sort(names), "`n")
-}
-
-; 日時付きのバックアップが BACKUP_KEEP を超えたら、古い順に消す（消した数を返す）
-QM_BackupPrune(root) {
-    if (BACKUP_KEEP <= 0)
-        return 0
-    list := QM_BackupList(root)
-    n := 0
-    loop list.Length - BACKUP_KEEP {
-        try {
-            DirDelete(root "\" list[A_Index], true)
-            n++
-        }
-    }
-    return n
 }
 
 ; 最新のバックアップをデスクトップへ上書きで展開する。今の中身は先頭に「_old_」を付けたフォルダに 1 世代だけ避難する

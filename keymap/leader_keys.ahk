@@ -5,7 +5,7 @@
 ;   CapsLock          … Leader_Caps()
 ;   Space + F         … Leader_SpaceF()   （hold_keys.ahk の Space レイヤーから呼ぶ）
 ;   Space + A         … Leader_SpaceA()   （同上）
-;   カタカナひらがな  … Leader_Kana()     （前面のアプリ専用の機能。次の 1 キーで選ぶ。Outlook：s メール選択、Office：e 図形編集、VS Code：f 折りたたみ、Obsidian：モードに入って Caps でリンク選択）
+;   カタカナひらがな  … Leader_Kana()     （前面のアプリ専用の機能。次の 1 キーで選ぶ。Outlook：s メール選択・f 空き時間、Office：e 図形編集、VS Code：f 折りたたみ、Obsidian：f リンク選択。クイックメニューの「アプリ特有機能」と同じキー）
 ;   Caps → Caps       … VimiumC_ShowHints()（Vimium C 風ヒント。表示中に左 Shift で Caps → Caps → LShift = カーソル移動モード、無変換で Ctrl+クリック、変換で右クリック、Space で移動だけ）
 ;   Caps → Space      … IME 半角英数、Caps → 無変換 … Shift 長押しモード、Caps → 変換 … 次の 1 文字を大文字に
 ;
@@ -30,6 +30,7 @@
 #Include %A_LineFile%\..\..\Lib\vimium_c_hints.ahk
 #Include %A_LineFile%\..\..\Lib\shift_hold.ahk
 #Include %A_LineFile%\..\..\Lib\outlook_mail.ahk
+#Include %A_LineFile%\..\..\Lib\outlook_free_time.ahk
 #Include %A_LineFile%\..\..\Lib\obsidian_mode.ahk
 
 ;------------------------------------------------------------------------------
@@ -37,7 +38,7 @@
 ;------------------------------------------------------------------------------
 #HotIf !IH_waiting
 sc03A:: Leader_Caps()                               ; CapsLock
-sc070:: Leader_Kana()                               ; 前面のアプリ専用の機能。Outlook：s、Office：e、VS Code：f、Obsidian：モード→Caps
+sc070:: Leader_Kana()                               ; 前面のアプリ専用の機能。Outlook：s f、Office：e、VS Code：f、Obsidian：f
 ^+!sc058:: Oneshot_CtrlChar()                         ; Ctrl + 文字キー（Ctrl+Shift+Alt+F12。Logi Options のボタンに割り当てる。Caps → l と同じ。F12 は sc058）
 ^+!sc057::      return                              ; 未割り当て
 ^+!sc044::      return                              ; 未割り当て
@@ -201,7 +202,7 @@ Leader_SpaceF() {
         "s",  "{LCtrl}",
         "d",  "{LAlt}",
         "f",  Mouse_ContextMenu,                    ; 右クリックメニュー
-        "g",  "",
+        "g",  Mouse_ContextMenuMore,                ; 選択中の項目の拡張右クリックメニュー（Shift+右クリックと同じ。エクスプローラー・デスクトップ）
         "h",  "^+{Enter}",
         "j",  "+{Enter}",
         "k",  "^{Enter}",
@@ -290,7 +291,7 @@ Leader_SpaceA() {
     Leader_Run("Space + A：左手で文字・記号", keys, specials, , true)
 }
 
-; カタカナひらがな：前面のアプリ専用の機能へ。アプリごとに次の 1 キーで選ぶ（表はアプリごとに別。Outlook・Office・VS Code）。Obsidian はモードに入ってから Caps
+; カタカナひらがな：前面のアプリ専用の機能へ。アプリごとに次の 1 キーで選ぶ（表はアプリごとに別。Outlook・Office・VS Code・Obsidian）
 Leader_Kana() {
     if WinActive("ahk_exe OUTLOOK.EXE")
         Leader_KanaOutlook()
@@ -299,14 +300,16 @@ Leader_Kana() {
     else if WinActive("ahk_exe Code.exe")
         Leader_KanaVSCode()
     else if WinActive("ahk_exe Obsidian.exe")
-        Obsidian_Mode()
+        Leader_KanaObsidian()
     else
         UI_TipFlash("かな：このアプリ用の機能はありません")
 }
 
+; 各アプリの表のキーは、クイックメニューの「アプリ特有機能」（Lib\quick_menu.ahk）と同じにする
 Leader_KanaOutlook() {
     static keys := Leader_Keys(
-        "s",  OutlookMail_SelectMode)               ; メール選択モード（Select）
+        "s",  OutlookMail_SelectMode,               ; メール選択モード（Select）
+        "f",  OutlookFreeTime_Run)                  ; 空き時間をコピー（Free）
     Leader_Run("かな：Outlook", keys)
 }
 
@@ -320,6 +323,12 @@ Leader_KanaVSCode() {
     static keys := Leader_Keys(
         "f",  Leader_KanaVSCodeFold)                ; 折りたたみ（Fold）
     Leader_Run("かな：VS Code", keys)
+}
+
+Leader_KanaObsidian() {
+    static keys := Leader_Keys(
+        "f",  Obsidian_LinkHints)                   ; リンク選択のヒント（Vimium C の f と同じ）
+    Leader_Run("かな：Obsidian", keys)
 }
 
 ; 折りたたみ（Ctrl+K の 2 段階ショートカットを送る）。折りたたむ・展開は対になるので、隣り合うキーに対で置く（e / w、d / s）

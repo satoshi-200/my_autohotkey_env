@@ -52,6 +52,7 @@
 #Include Lib\quick_menu.ahk
 ; 他のツールとの連携
 #Include Lib\outlook_mail.ahk
+#Include Lib\outlook_free_time.ahk
 
 ; ------------------------------------------------------------------------------
 ; キーの割り当て

@@ -9,11 +9,24 @@ Persistent                                ; 常駐させる
 #SingleInstance Force                     ; 再実行したら確認なしで入れ替える
 #UseHook                                  ; RegisterHotkey を使わず、フックでホットキーを定義する（反応速度のため）
 ListLines False
-KeyHistory 0
+KeyHistory 20                             ; 不具合の調査用にキー履歴を残す
 ProcessSetPriority("High")
 SendMode("Input")
 CoordMode("Mouse", "Screen")
 DllCall("SetThreadDpiAwarenessContext", "Ptr", -4, "Ptr")  ; Per-Monitor v2：座標を物理ピクセルで扱う
+
+; Windows は、反応の遅れたキーボードフックを黙って外す（外れるとホットキーが全部効かなくなる）。
+; 入力が止まっているときに、定期的にフックを入れ直して自動で復旧させる。
+SetTimer(Hook_Refresh, 30000)
+Hook_Refresh() {
+    if (A_TimeIdlePhysical < 3000)
+        return
+    for k in ["vk1C", "vk1D", "vk20", "LShift", "RShift", "LCtrl", "RCtrl", "LAlt", "RAlt", "LWin", "RWin"]
+        if GetKeyState(k, "P")
+            return
+    InstallKeybdHook(true, true)
+    InstallMouseHook(true, true)
+}
 
 ;--- 共通の定数 -----------------------------------------------------------------
 TOOLTIP_DURATION_MS := 1000               ; 完了・状態表示のツールチップを消すまでの時間

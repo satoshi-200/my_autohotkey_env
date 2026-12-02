@@ -50,7 +50,7 @@ Lib/
   window_switch.ahk      アプリ切り替え、タブ・ページ切り替え、モニター移動
   screen_saver.ahk       スクリーンセーバー回避
   outlook_mail.ahk       Outlook のメール選択モード（カーソルだけ動かして複数選択し、文面をクリップボードへコピー）。かなキー（keymap\leader_keys.ahk の Leader_Kana）から呼ぶ
-  obsidian_mode.ahk      Obsidian のリンク選択モード（Caps 短押しでプラグインのホットキーを送る）。かなキーから呼ぶ
+  obsidian_mode.ahk      Obsidian のリンク選択（プラグインのホットキーを送る）。かな → f とクイックメニューから呼ぶ
   vimium_c_hints.ahk     Vimium C 風ヒント
   quick_menu.ahk         クイックメニュー・コマンドパレット・記号メニュー（登録と画面だけ）
   draft_window.ahk / .html  AI 下書きウィンドウ（Caps → m。画面は WebView2 の入力欄なので、IME の変換中の文字がその場に出る。Ctrl+Enter で元のウィンドウへ貼り付け。書きかけと履歴をファイルに残す）

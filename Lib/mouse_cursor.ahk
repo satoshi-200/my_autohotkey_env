@@ -467,6 +467,199 @@ Mouse_ContextMenu() {
     SendInput("{vk5Dsc15D}")
 }
 
+; 選択中の項目の拡張右クリックメニュー（Shift+右クリックで出る従来のメニュー）。マウスの位置でなく選択中の項目に対して開く。
+; エクスプローラー・デスクトップだけ。ほかのウィンドウでは Shift+F10 を送る。何も選んでいなければフォルダーの背景のメニュー
+; 項目を選んでいれば、その位置で Shift+右クリックしてエクスプローラーに出させる（Mouse_ShiftClickFocusedItem）。背景・項目が見えないときだけ自分で出す
+MOUSE_MENU_TIMER_ID := 0x4D43                                           ; メニュー表示中に Space+Caps を見張るタイマー
+Mouse_ContextMenuMore() {
+    hwnd := WinExist("A")
+    win := Mouse_ShellWindow(hwnd)
+    if !win {
+        SendInput("+{F10}")
+        return
+    }
+    static IID_IShellBrowser := "{000214E2-0000-0000-C000-000000000046}"
+    static IID_IContextMenu := Mouse_Guid("{000214E4-0000-0000-C000-000000000046}")
+    try {
+        sel := 0
+        try sel := win.Document.SelectedItems().Count
+        if (sel && Mouse_ShiftClickFocusedItem(hwnd))
+            return
+        sb := ComObjQuery(win, IID_IShellBrowser, IID_IShellBrowser)
+        ComCall(15, sb, "Ptr*", &sv := 0)                               ; IShellBrowser::QueryActiveShellView
+        sv := ComValue(13, sv)
+        ComCall(15, sv, "UInt", sel ? 1 : 0, "Ptr", IID_IContextMenu, "Ptr*", &cm := 0)   ; IShellView::GetItemObject（SVGIO_SELECTION / BACKGROUND）
+        cm := ComValue(13, cm)
+    } catch {
+        SendInput("+{F10}")
+        return
+    }
+    ; 「送る」などのサブメニューは、メニューのメッセージを IContextMenu3 / 2 に渡さないと中身が出ない
+    cm3 := 0, cm2 := 0
+    try cm3 := ComObjQuery(cm, "{BCFCE0A0-EC17-11D0-8D10-00A0C90F2719}")
+    if !cm3
+        try cm2 := ComObjQuery(cm, "{000214F4-0000-0000-C000-000000000046}")
+    ; QueryContextMenu（CMF_EXTENDEDVERBS = Shift を押したとき）。シェル拡張のどれかが失敗を返しても項目は入るので、戻り値でなく項目の数で判断する
+    hMenu := DllCall("CreatePopupMenu", "Ptr")
+    ComCall(3, cm, "Ptr", hMenu, "UInt", 0, "UInt", 1, "UInt", 0x7FFF, "UInt", 0x100, "Int")
+    if (DllCall("GetMenuItemCount", "Ptr", hMenu) <= 0) {
+        DllCall("DestroyMenu", "Ptr", hMenu)
+        SendInput("+{F10}")
+        return
+    }
+    Mouse_FocusedPoint(&x, &y)
+    ; メニューを出している間はこのスレッドが止まり、ツールチップを消すタイマーも Space+Caps のホットキーも動かない。
+    ; ツールチップは先に消し、Space+Caps は Windows のタイマー（WM_TIMER は止まらない）で見張って閉じる
+    UI_TipClear()
+    handler := Mouse_ShellMenuMsg.Bind(cm3, cm2)
+    msgs := [0x117, 0x2B, 0x2C, 0x120, 0x113]                           ; WM_INITMENUPOPUP, WM_DRAWITEM, WM_MEASUREITEM, WM_MENUCHAR, WM_TIMER
+    for m in msgs
+        OnMessage(m, handler)
+    DllCall("SetForegroundWindow", "Ptr", A_ScriptHwnd)                 ; 前面にしないと、メニューの外を押しても閉じない
+    DllCall("SetTimer", "Ptr", A_ScriptHwnd, "UPtr", MOUSE_MENU_TIMER_ID, "UInt", 50, "Ptr", 0)
+    cmd := DllCall("TrackPopupMenuEx", "Ptr", hMenu, "UInt", 0x102, "Int", x, "Int", y, "Ptr", A_ScriptHwnd, "Ptr", 0, "UInt")   ; TPM_RETURNCMD | TPM_RIGHTBUTTON
+    DllCall("KillTimer", "Ptr", A_ScriptHwnd, "UPtr", MOUSE_MENU_TIMER_ID)
+    for m in msgs
+        OnMessage(m, handler, 0)
+    DllCall("PostMessage", "Ptr", A_ScriptHwnd, "UInt", 0, "Ptr", 0, "Ptr", 0)
+    try WinActivate("ahk_id " hwnd)
+    if cmd {
+        ici := Buffer(16 + 5 * A_PtrSize, 0)                            ; CMINVOKECOMMANDINFO
+        NumPut("UInt", ici.Size, ici, 0)
+        NumPut("Ptr", hwnd, ici, 8)
+        NumPut("Ptr", cmd - 1, ici, 8 + A_PtrSize)                      ; lpVerb（コマンド番号）
+        NumPut("Int", 1, ici, 8 + 4 * A_PtrSize)                        ; nShow = SW_SHOWNORMAL
+        try ComCall(4, cm, "Ptr", ici)                                  ; InvokeCommand
+    }
+    DllCall("DestroyMenu", "Ptr", hMenu)
+}
+
+; フォーカスのある項目（一覧の項目のときだけ）の中央で Shift+右クリックし、エクスプローラー自身に拡張メニューを出させる。
+; 自分でメニューを出す（TrackPopupMenuEx）と、表示中に Space を押した時点で閉じ、Space+k l の矢印が使えないため。項目でなければ false
+; Shift+F10 では普通の右クリックメニューになる（拡張の項目が出ない）ので、右クリックを使う
+Mouse_ShiftClickFocusedItem(hwnd) {
+    x := y := 0, ok := false
+    try {
+        ComCall(8, UI_Uia(), "Ptr*", &el := 0)                          ; IUIAutomation::GetFocusedElement
+        if el {
+            ComCall(21, el, "Int*", &ctype := 0)                        ; get_CurrentControlType
+            rc := Buffer(16, 0)
+            ComCall(43, el, "Ptr", rc)                                  ; get_CurrentBoundingRectangle
+            ObjRelease(el)
+            l := NumGet(rc, 0, "Int"), t := NumGet(rc, 4, "Int"), r := NumGet(rc, 8, "Int"), b := NumGet(rc, 12, "Int")
+            if ((ctype = 50007 || ctype = 50029) && r > l && b > t)      ; ListItem / DataItem
+                x := (l + r) // 2, y := (t + b) // 2, ok := true
+        }
+    }
+    if !ok
+        return false
+    wr := Buffer(16, 0)
+    DllCall("GetWindowRect", "Ptr", hwnd, "Ptr", wr)
+    if (x < NumGet(wr, 0, "Int") || y < NumGet(wr, 4, "Int") || x >= NumGet(wr, 8, "Int") || y >= NumGet(wr, 12, "Int"))
+        return false                                                    ; 項目が見えていない
+    ; まず、カーソルを動かさずに右クリックを項目の窓へ直接送る（Shift は拡張メニューにするため押しておく）。出なければ実際にクリックする
+    target := DllCall("WindowFromPoint", "Int64", (y << 32) | (x & 0xFFFFFFFF), "Ptr")
+    if target {
+        cp := Buffer(8, 0)
+        NumPut("Int", x, "Int", y, cp)
+        DllCall("ScreenToClient", "Ptr", target, "Ptr", cp)
+        lp := (NumGet(cp, 4, "Short") << 16) | (NumGet(cp, 0, "Short") & 0xFFFF)
+        SendInput("{Shift down}")
+        PostMessage(0x204, 0x6, lp, , "ahk_id " target)                 ; WM_RBUTTONDOWN（MK_RBUTTON | MK_SHIFT）
+        PostMessage(0x205, 0x4, lp, , "ahk_id " target)                 ; WM_RBUTTONUP（MK_SHIFT）
+        shown := WinWait("ahk_class #32768", , 1.5)                    ; 拡張メニューは項目を集めるのに時間がかかることがある
+        SendInput("{Shift up}")
+        if shown
+            return true
+    }
+    pt := Buffer(8, 0)
+    DllCall("GetCursorPos", "Ptr", pt)
+    DllCall("SetCursorPos", "Int", x, "Int", y)
+    SendInput("+{RButton}")
+    WinWait("ahk_class #32768", , 1)
+    DllCall("SetCursorPos", "Int", NumGet(pt, 0, "Int"), "Int", NumGet(pt, 4, "Int"))   ; マウスを元の位置へ戻す
+    return true
+}
+
+; エクスプローラー（Windows 11 のタブなら前面のタブ）・デスクトップの Shell.Application のウィンドウ。ほかは 0
+Mouse_ShellWindow(hwnd) {
+    static IID_IShellBrowser := "{000214E2-0000-0000-C000-000000000046}"
+    cls := WinGetClass("ahk_id " hwnd)
+    wins := ComObject("Shell.Application").Windows
+    if (cls = "Progman" || cls = "WorkerW") {
+        h := Buffer(4, 0)
+        try return wins.FindWindowSW(0, 0, 8, ComValue(0x4003, h.Ptr), 1)   ; SWC_DESKTOP, SWFO_NEEDDISPATCH
+        return 0
+    }
+    if (cls != "CabinetWClass")
+        return 0
+    tab := 0
+    try tab := ControlGetHwnd("ShellTabWindowClass1", "ahk_id " hwnd)
+    for w in wins {
+        try {
+            if (w.HWND != hwnd)
+                continue
+            if tab {
+                sb := ComObjQuery(w, IID_IShellBrowser, IID_IShellBrowser)
+                ComCall(3, sb, "Ptr*", &t := 0)                         ; IOleWindow::GetWindow（タブのウィンドウ）
+                if (t != tab)
+                    continue
+            }
+            return w
+        }
+    }
+    return 0
+}
+
+; メニューを出す位置：フォーカスのある項目の中央（取れなければマウスの位置）
+Mouse_FocusedPoint(&x, &y) {
+    pt := Buffer(8, 0)
+    DllCall("GetCursorPos", "Ptr", pt)
+    x := NumGet(pt, 0, "Int"), y := NumGet(pt, 4, "Int")
+    try {
+        ComCall(8, UI_Uia(), "Ptr*", &el := 0)                          ; IUIAutomation::GetFocusedElement
+        if el {
+            rc := Buffer(16, 0)
+            try ComCall(43, el, "Ptr", rc)                              ; get_CurrentBoundingRectangle
+            ObjRelease(el)
+            l := NumGet(rc, 0, "Int"), t := NumGet(rc, 4, "Int"), r := NumGet(rc, 8, "Int"), b := NumGet(rc, 12, "Int")
+            if (r > l && b > t)
+                x := (l + r) // 2, y := (t + b) // 2
+        }
+    }
+}
+
+; 拡張メニューを出している間、メニューのメッセージをシェルの IContextMenu3 / 2 に渡す
+Mouse_ShellMenuMsg(cm3, cm2, wParam, lParam, msg, hwnd) {
+    if (hwnd != A_ScriptHwnd)
+        return
+    if (msg = 0x113) {
+        if (wParam != MOUSE_MENU_TIMER_ID)
+            return
+        if GetKeyState("vk20", "P") && GetKeyState("sc03A", "P")
+            DllCall("EndMenu")
+        return 0
+    }
+    if cm3 {
+        try {
+            ComCall(7, cm3, "UInt", msg, "Ptr", wParam, "Ptr", lParam, "Ptr*", &res := 0)   ; HandleMenuMsg2
+            return res
+        }
+    }
+    else if (cm2 && msg != 0x120) {
+        try {
+            ComCall(6, cm2, "UInt", msg, "Ptr", wParam, "Ptr", lParam)  ; HandleMenuMsg
+            return (msg = 0x117) ? 0 : 1
+        }
+    }
+}
+
+Mouse_Guid(str) {
+    buf := Buffer(16, 0)
+    DllCall("ole32\CLSIDFromString", "Str", str, "Ptr", buf)
+    return buf
+}
+
 ; マウスカーソル下のウィンドウをアクティブにする
 Mouse_FocusUnderCursor() {
     MouseGetPos(, , &winID)
