@@ -30,7 +30,9 @@
 ;   ・取るのは、クリック・選択・切り替え・展開・値の入力ができる部品だけ
 ;   ・Web ページの中身は対象外（ブラウザの拡張機能を使う想定）。Electron 系は最初の問い合わせで中身が
 ;     返らないことがあるので、少なければ一度だけ取り直す
-;   ・ラベルは、クリックを送る位置に重ねる。位置は部品の中央（横長の部品は左から最大 120px）
+;   ・クリックを送る位置は部品の中央（横長の部品は左から最大 120px）。ラベルは文字を隠さないよう、Vimium C と同じく部品の左上に置く
+;   ・ラベルが重なる位置の部品は、小さい方（ボタンを囲む帯や行ではなく、中のボタンやセル）だけに付ける
+;   ・ラベルの大きさと重なりの判定は、部品のあるモニターの拡大率に合わせる
 ;==============================================================================
 #Include %A_LineFile%\..\config.ahk
 #Include %A_LineFile%\..\key_wait.ahk
@@ -263,8 +265,10 @@ _VimiumC_Gather(scope) {
             if seen.Has(key)                        ; 同じ位置・大きさの入れ子の部品は 1 つにする
                 continue
             seen[key] := true
-            items.Push({x: Min(Max(r.l + Min(w // 2, 120), vx), vr - 1), y: Min(Max(r.t + ht // 2, vy), vb - 1)
-                , l: r.l, t: r.t, label: "", ctrl: 0})
+            x := Min(Max(r.l + Min(w // 2, 120), vx), vr - 1), y := Min(Max(r.t + ht // 2, vy), vb - 1)
+            ; ラベルは Vimium C と同じく部品の左上に置く（クリック点に重ねると部品の文字が隠れる）。クリックする点は x, y のまま
+            lx := Min(Max(r.l, vx), vr - 1), ly := Min(Max(r.t, vy), vb - 1)
+            items.Push({x: x, y: y, l: r.l, t: r.t, lx: lx, ly: ly, area: w * ht, s: _VimiumC_MonitorScale(x, y), label: "", ctrl: 0})
         }
     }
     if !items.Length
@@ -277,26 +281,33 @@ _VimiumC_Gather(scope) {
     loop parse Sort(RTrim(keys, "`n")), "`n"
         ordered.Push(items[Integer(SubStr(A_LoopField, 13))])
 
-    ; 先に並べたラベルと重なる位置の部品（行とその中のセルなど）は、ラベルを付けない
-    scale := A_ScreenDPI / 96
-    mw := 28 * scale, mh := 20 * scale
+    ; クリック点かラベル（左上）が重なる部品（行とその中のセル、ボタンを囲む帯と中のボタンなど）は 1 つにする。
+    ; 小さい部品から残す（囲む側を残すと、そのクリック点が中のボタンの外を指すことがある）
+    keys := ""
+    for i, it in ordered
+        keys .= Format("{:012d}{:05d}`n", it.area, i)
     shown := []
-    for it in ordered {
-        near := false
+    loop parse Sort(RTrim(keys, "`n")), "`n" {
+        it := ordered[Integer(SubStr(A_LoopField, 13))]
+        it.keep := true
         for o in shown {
-            if (Abs(o.x - it.x) < mw && Abs(o.y - it.y) < mh) {
-                near := true
+            if (Abs(o.x - it.x) < 28 * it.s && Abs(o.y - it.y) < 20 * it.s)
+                || (Abs(o.lx - it.lx) < 28 * it.s && Abs(o.ly - it.ly) < 20 * it.s) {
+                it.keep := false
                 break
             }
         }
-        if !near
+        if it.keep
             shown.Push(it)
     }
-    ordered := shown
-    labels := _VimiumC_MakeLabels(ordered.Length)
-    for i, it in ordered
+    kept := []                                      ; ラベルの割り当ては、上から下・左から右の順のまま
+    for it in ordered
+        if it.keep
+            kept.Push(it)
+    labels := _VimiumC_MakeLabels(kept.Length)
+    for i, it in kept
         it.label := labels[i]
-    return ordered
+    return kept
 }
 
 ; 個数 n 分のラベルを作る（どのラベルも別のラベルの先頭にならない。1 文字と 2 文字が混ざる）
@@ -313,20 +324,31 @@ _VimiumC_MakeLabels(n) {
     return labels
 }
 
+; 画面の点 (x, y) があるモニターの拡大率（100% なら 1）。A_ScreenDPI は主モニターの値なので、ほかのモニターでは合わない
+_VimiumC_MonitorScale(x, y) {
+    hmon := DllCall("MonitorFromPoint", "Int64", (x & 0xFFFFFFFF) | (y << 32), "UInt", 2, "Ptr")   ; MONITOR_DEFAULTTONEAREST
+    if DllCall("Shcore\GetDpiForMonitor", "Ptr", hmon, "Int", 0, "UInt*", &dpi := 0, "UInt*", &dpiY := 0) || !dpi
+        return A_ScreenDPI / 96
+    return dpi / 96
+}
+
 ;------------------------------------------------------------------------------
 ; ラベルの表示（クリックを通すウィンドウを、ラベルの形だけに切り抜いて部品の位置へ並べる）
 ; 全画面のウィンドウを色抜きで透かす方式は、表示の直後に画面全体が一瞬暗くなるので使わない
 ;------------------------------------------------------------------------------
 _VimiumC_Overlay(items, bg) {
-    scale := A_ScreenDPI / 96
     vx := SysGet(76), vy := SysGet(77)
     ov := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +E0x20 +E0x08000000")   ; クリックを通す・アクティブにならない
     ov.MarginX := 0, ov.MarginY := 0
-    ov.SetFont("s9 bold c" VIMIUMC_LABEL_FG, "Segoe UI")
-    lh := Round(18 * scale)
+    pt := 0
     for it in items {
-        lw := Round((StrLen(it.label) * 9 + 8) * scale)
-        it.rc := {l: it.x - vx - lw // 2, t: it.y - vy - lh // 2, w: lw, h: lh}
+        ; 大きさは部品のあるモニターの拡大率に合わせる（文字の pt は AutoHotkey が主モニターの拡大率で px にするので、その分を割り戻す）
+        if (pt != Round(9 * it.s * 96 / A_ScreenDPI)) {
+            pt := Round(9 * it.s * 96 / A_ScreenDPI)
+            ov.SetFont("s" pt " bold c" VIMIUMC_LABEL_FG, "Segoe UI")
+        }
+        lw := Round((StrLen(it.label) * 9 + 8) * it.s), lh := Round(18 * it.s)
+        it.rc := {l: Min(it.lx - vx, SysGet(78) - lw), t: Min(it.ly - vy, SysGet(79) - lh), w: lw, h: lh}
         it.ctrl := ov.AddText(Format("x{} y{} w{} h{} 0x201 Border Background{}"
             , it.rc.l, it.rc.t, lw, lh, bg), StrUpper(it.label))
     }
