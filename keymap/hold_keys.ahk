@@ -129,13 +129,13 @@ vk1D & 6::      return
 
 ; --- 記号・入力 ---
 vk1D & j::      SendInput("{_}")      ; _(アンダーバー)
-vk1D & k::      SendInput("{,}")
-vk1D & l::      SendInput("{.}")
+vk1D & k::      ShiftHold_SendPlain("{,}")          ; ,（Shift 長押しモード中も Shift なしで送る）
+vk1D & l::      ShiftHold_SendPlain("{.}")          ; .（同上）
 vk1D & +::      SendInput("{=}")
-vk1D & u::      SendInput("{/}")
-vk1D & i::      SendInput("{*}")
-vk1D & o::      SendInput("{-}")
-vk1D & p::      SendInput("{+}")
+vk1D & u::      ShiftHold_SendPlain("{/}")          ; /（Shift 長押しモード中も Shift なしで送る）
+vk1D & i::      ShiftHold_SendPlain("{*}")          ; *（同上）
+vk1D & o::      ShiftHold_SendPlain("{-}")          ; -（同上）
+vk1D & p::      ShiftHold_SendPlain("{+}")          ; +（同上）
 vk1D & m::      SendInput("{#}")
 vk1D & ,::      SendInput("{$}")
 vk1D & .::      SendInput("{%}")

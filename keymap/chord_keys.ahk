@@ -13,9 +13,9 @@
 
 #HotIf !IH_waiting && Chord_Both() && Chord_order = "CD"
 vk1C & a::
-vk1D & a::  SendInput("^{z}")                       ; 元に戻す
+vk1D & a::  SendInput("{Blind}^+{Left}")
 vk1C & f::
-vk1D & f::  SendInput("^{y}")                       ; やり直し
+vk1D & f::  SendInput("{Blind}^+{Right}")
 vk1C & j::
 vk1D & j::  SendInput("+{Enter}")
 vk1C & k::
@@ -28,4 +28,8 @@ vk1C & +::
 vk1D & +::  AiChat_Cancel()  ; AI チャットの応答・入力を中止（VS Code は Alt+Backspace、Microsoft Copilot は Tab 3 回 + Enter、他は Esc）
 vk1C & h::
 vk1D & h::  SendInput("^+{Enter}")
+vk1C & d::
+vk1D & d::  SendInput("{Blind}^+{Down}")
+vk1C & s::
+vk1D & s::  SendInput("{Blind}^+{Up}")
 #HotIf
