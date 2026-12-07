@@ -660,8 +660,10 @@ Mouse_Guid(str) {
     return buf
 }
 
-; マウスカーソル下のウィンドウをアクティブにする
+; マウスカーソル下のウィンドウをアクティブにする。ドラッグ中（Caps → b / n、押している間のクリック）は、前面を替えるとドラッグが切れるので何もしない
 Mouse_FocusUnderCursor() {
+    if (Mouse_dragging || Mouse_holdDown)
+        return
     MouseGetPos(, , &winID)
     if (!winID || WinActive("ahk_id " winID))
         return
