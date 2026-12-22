@@ -191,7 +191,7 @@ vk20 & RButton::    Mouse_HoldLeft("RButton")
 vk20 & LButton::    SendInput("{WheelDown}")
 vk20 & WheelUp::    Text_WheelCursor("Up")
 vk20 & WheelDown::  Text_WheelCursor("Down")
-vk20 & PgUp::   SendInput("{WheelUp 6}")
+vk20 & PgUp::      return                              ; 未割り当て
 vk20 & PgDn::   SendInput("{WheelDown 6}")
 
 ; --- 編集・フォーカス ---
