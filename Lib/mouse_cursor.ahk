@@ -295,19 +295,22 @@ class MouseBoost {
     static Start() {
         OnMessage(0x00FF, (w, l, *) => this._OnInput(l))   ; WM_INPUT
         OnMessage(0x0218, (w, l, *) => this._PowerBroadcast(w, l))
+        ; Modern Standby の機種では復帰の通知（PBT_APMRESUME*）が来ないので、ロック解除でも後始末する
+        DllCall("wtsapi32\WTSRegisterSessionNotification", "Ptr", A_ScriptHwnd, "UInt", 0)
+        OnMessage(0x02B1, (w, *) => (w = 0x8 ? SetTimer(() => this._RecoverAfterSleep("unlock"), -250) : 0))   ; WM_WTSSESSION_CHANGE / WTS_SESSION_UNLOCK
         OnExit((*) => (DllCall("ClipCursor", "Ptr", 0), 0))
         SetTimer(() => this._Check(), 10)
     }
 
     static _PowerBroadcast(event, *) {
-        ; スリープ直後や電源の切り替え（ドッキングなど）の前後は、Raw Input やキー離し通知が失われることがある。
-        if (event = 0x7 || event = 0x12 || event = 0xA)   ; PBT_APMRESUMESUSPEND / PBT_APMRESUMEAUTOMATIC / PBT_APMPOWERSTATUSCHANGE
+        ; スリープ復帰直後は Raw Input やキー離し通知が失われることがある。電源状態の変化だけでは後始末しない。
+        if (event = 0x7 || event = 0x12)   ; PBT_APMRESUMESUSPEND / PBT_APMRESUMEAUTOMATIC
             SetTimer(() => this._RecoverAfterSleep(event), -250)
     }
 
     static _RecoverAfterSleep(event := 0) {
         ; 押されたままの状態が残っていたかを、あとで調べられるように記録する
-        try FileAppend(FormatTime(, "yyyy-MM-dd HH:mm:ss") " power=0x" Format("{:X}", event)
+        try FileAppend(FormatTime(, "yyyy-MM-dd HH:mm:ss") " " (IsInteger(event) ? "power=0x" Format("{:X}", event) : event)
             . " shiftHold=" ShiftHold_on " drag=" Mouse_dragging " hold=" Mouse_holdKey " wait=" IH_waiting
             . " LShift=" GetKeyState("LShift") " LButton=" GetKeyState("LButton") " Ctrl=" GetKeyState("Ctrl") "`n"
             , A_Temp "\ahk_recover.log", "UTF-8")
@@ -733,6 +736,8 @@ Mouse_HoldCheck() {
             SendInput("{Ctrl up}")
     }
     Mouse_holdKey := ""
+    Mouse_holdDown := false                             ; 残すと Mouse_FocusUnderCursor がドラッグ中と見て何もしなくなる
+    Mouse_holdCtrl := false
 }
 
 ; スリープやスクリプト終了で離し通知を失った場合でも、人工的な押下を戻す
