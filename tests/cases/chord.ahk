@@ -8,7 +8,7 @@ T_Clear()
 SendInput("hello")
 Sleep(300)
 T_Chord("vk1C", "vk1D", "a")
-T_Expect("変換→無変換 + a：元に戻す", T_Value(), "")
+T_Expect("変換→無変換 + a：前の単語を選択", EditGetSelectedText(T_ed), "hello")
 
 T_Clear()
 SendInput("hello")

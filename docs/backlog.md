@@ -38,6 +38,8 @@
 | 19 | 押す順番を区別する 3 キー（無変換 → 変換 は `chord_ordered_keys.ahk`）。割り当てのないキーは何も起きない | `Lib/chord.ahk` |
 | 20 | Space + m / , / . / / にクリック類（Ctrl+クリック・ダブル・右・中） | `keymap/hold_keys.ahk` |
 | 21 | 付箋スクリーンショット（撮った範囲を最前面に固定。クリックで拡大、ドラッグで移動、右クリックで 1 枚、Caps → t の X で全部消す） | `Lib/capture_pin.ahk` |
+| 23 | 入力が戻らなくなる経路の対策（フック再設定、押下・カーソル固定の解除、入力待ちと撮影の時間制限）。クリック不能の原因は未確定 | `Lib/config.ahk`、`Lib/key_wait.ahk`、`Lib/key_mode.ahk`、`Lib/mouse_cursor.ahk`、`Lib/screen_capture.ahk` |
+| 24 | 非常口 Win+Insert（別プロセス。記録 → AHK → Logi Options+ → Lenovo の順に止め、枠をクリックできるかで確かめて、AHK を起動し直す）。クリック不能の原因は未確定 | `Lib/rescue.ahk`、`main.ahk` |
 
 ## 書き方
 - 依頼が来たら、表に 1 行足して「着手中」にする。

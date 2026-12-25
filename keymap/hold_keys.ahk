@@ -101,8 +101,8 @@ vk1D & w::      MousePlain_ScrollUp()
 vk1D & e::      MousePlain_ScrollDown()
 vk1D & q::      MousePlain_ScrollLeft()
 vk1D & r::      MousePlain_ScrollRight()
-vk1D & n::      SendInput("^{z}")  ; 元に戻す
-vk1D & b::      SendInput("^{y}")  ; Tab -> やり直し
+vk1D & n::      return                              ; 未割り当て
+vk1D & b::      return                              ; 未割り当て
 vk1D & g::      Mouse_FocusUnderCursor()  ;
 vk1D & LShift::      MouseNav_WarpVertical()  ; かな -> 縦に並んだモニターへ（下にあれば下へ、なければ上へ）の中央へ移動し、カーソル下をアクティブに
 vk1D & sc070::      return                              ; 未割り当て
@@ -192,7 +192,7 @@ vk20 & LButton::    SendInput("{WheelDown}")
 vk20 & WheelUp::    Text_WheelCursor("Up")
 vk20 & WheelDown::  Text_WheelCursor("Down")
 vk20 & PgUp::      return                              ; 未割り当て
-vk20 & PgDn::   SendInput("{WheelDown 6}")
+vk20 & PgDn::      return                              ; 未割り当て
 
 ; --- 編集・フォーカス ---
 vk20 & h::      ShiftHold_Enter()                   ; Enter（Shift 長押しモード中は、モードを終えてから送る＝確定して抜ける）
@@ -207,9 +207,9 @@ vk20 & w::      SendInput("+{F6}")
 vk20 & LShift:: return                              ; 左 Shift（未割り当て）
 vk20 & RShift::      return                              ; 未割り当て
 vk20 & RControl::      return                              ; 未割り当て
-vk20 & Insert::  SendInput("{Insert}")               ; 上書きモードの切り替え（Insert 単独は再読み込み）
+vk20 & Insert::  SendInput("{Blind}{Insert}")        ; 上書きモードの切り替え（Insert 単独は再読み込み。修飾キーを通すので、Space の誤認中も Win+Insert の非常口が効く）
 vk20 & m::      MouseClick("Right")  ; 右クリック
-vk20 & ,::      Mouse_HoldLeft("m", true)  ; Ctrl + クリック（押している間。ドラッグ可）
+vk20 & ,::      Mouse_HoldLeft(",", true)  ; Ctrl + クリック（押している間。ドラッグ可）
 vk20 & .::      MouseClick("Left", , , 2)  ; ダブルクリック
 vk20 & /::      return                              ; 未割り当て
 

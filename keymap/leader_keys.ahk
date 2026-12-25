@@ -365,12 +365,15 @@ Leader_Keys(pairs*) {
 Leader_Run(mode, keys, specials := 0, forcedAsSpecial := false, shiftAware := false) {
     help := Leader_ShowHelp.Bind(mode, Error("", -2).What)   ; 呼び出し元（Leader_Caps など）の表を表示する
     SetTimer(help, -LEADER_HELP_DELAY_MS)
-    if shiftAware
-        ShiftHold_Pause()
-    accepted := IH_WaitNext(mode, , LEADER_END_KEYS, IsObject(specials) && specials.Has(0x3A))
-    SetTimer(help, 0)
-    if shiftAware
-        ShiftHold_Resume()
+    try {
+        if shiftAware
+            ShiftHold_Pause()
+        accepted := IH_WaitNext(mode, , LEADER_END_KEYS, IsObject(specials) && specials.Has(0x3A))
+    } finally {
+        SetTimer(help, 0)
+        if shiftAware
+            ShiftHold_Resume()
+    }
     if !accepted
         return
     endKey := forcedAsSpecial ? IH_EndKeyOf() : (IH_hook.EndReason = "EndKey" ? IH_hook.EndKey : "")

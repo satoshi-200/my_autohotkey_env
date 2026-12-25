@@ -13,7 +13,7 @@
 
 #HotIf !IH_waiting && Chord_Both() && Chord_order = "DC"
 vk1C & f::
-vk1D & f::      return                              ; 未割り当て
+vk1D & f::      SendInput("{Right}")
 vk1C & j::
 vk1D & j::  SendInput("{#}")
 vk1C & k::
@@ -30,4 +30,14 @@ vk1C & u::
 vk1D & u::  SendInput("{``}")
 vk1C & i::
 vk1D & i::  SendInput("{^}")
+vk1C & w::
+vk1D & w::  MouseNav_WarpVertical()  ; かな -> 縦に並んだモニターへ（下にあれば下へ、なければ上へ）の中央へ移動し、カーソル下をアクティブに
+vk1C & e::
+vk1D & e::  MouseNav_WarpExternalCenter()  ; 外付けモニター 1 ↔ 2 の中央へ（外付けが 1 台以下なら全モニターの中央を巡回）し、カーソル下をアクティブに
+vk1C & a::
+vk1D & a::  SendInput("{Left}")
+vk1C & s::
+vk1D & s::  SendInput("{Up}")
+vk1C & d::
+vk1D & d::  SendInput("{Down}")
 #HotIf

@@ -72,9 +72,8 @@ keymap/             キー割り当て（hold / chord / chord_ordered / leader�
 Lib/                機能の部品。webview2/ ComVar.ahk Promise.ahk IME.ahk は外部の部品（変更しない）
 Lib/archive/        未使用の保管場所
 tests/              キーの仕組みの回帰試験（harness.ahk、run_tests.ps1、cases/）
+data/               実行時に書き込まれるデータ（quick_usage.ini：クイックメニューの使用回数）
 docs/               説明・方針・開発メモ・依頼・アイデア（archive/ は履歴）
-quick_usage.ini     クイックメニューの使用回数
-page_export.ini     ページ書き出しの設定
 ```
 
 ## 開発と検証
