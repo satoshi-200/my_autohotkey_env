@@ -84,15 +84,33 @@ _AppSwitcher_RegisterArrows() {
 _AppSwitcher_RegisterArrows()
 
 AppSwitcher_Show(reverse := false, pairKey := "") {
-    global IH_waiting, AppSwitch_hook, AppSwitch_moved
-    IH_ModeBegin()
+    global AppSwitch_hook, AppSwitch_moved
     AppSwitch_moved := false
+    startHwnd := WinExist("A")
+    try {
+        result := IH_RunMode(_AppSwitcher_Select, reverse, pairKey, &steps, &posUnknown)
+    } finally {
+        if IsObject(AppSwitch_hook) {
+            h := AppSwitch_hook
+            AppSwitch_hook := ""
+            try h.Stop()
+            finally Send("{Alt up}")
+        }
+    }
+    if (result = "決定") {
+        ; 切り替わったウィンドウの中央へカーソルを移し、Ctrl で位置を知らせる波紋を出す
+        _AppSwitcher_MoveCursorToCenter(_AppSwitcher_WaitTarget(startHwnd, steps != 0 || posUnknown || AppSwitch_moved))
+        Send("{LCtrl}")
+    }
+    UI_TipFlash((result = "決定" ? "✅" : "❌") " [アプリ切り替え] " result)
+}
 
+_AppSwitcher_Select(reverse, pairKey, &steps, &posUnknown) {
+    global AppSwitch_hook
     triggerKey := IH_HotkeyTrigger(&prefix, IH_hook.Input)
     sameVK := (triggerKey != "") ? GetKeyVK(triggerKey) : 0
     pairVK := (pairKey != "") ? GetKeyVK(pairKey) : 0
     h := IH_ChoiceHook(APPSWITCH_IDLE_SEC, prefix)
-    AppSwitch_hook := h
 
     nextName := reverse ? pairKey : triggerKey
     prevName := reverse ? triggerKey : pairKey
@@ -101,18 +119,25 @@ AppSwitcher_Show(reverse := false, pairKey := "") {
     for k in APPSWITCH_CLOSE_KEYS
         closeHint .= (closeHint = "" ? "" : " / ") k
 
-    startHwnd := WinExist("A")
+    AppSwitch_hook := h
     Send("{Alt down}" (reverse ? "+{Tab}" : "{Tab}"))
     steps := reverse ? -1 : 1                       ; 一覧で動かした量（0 なら元のウィンドウに戻る）
     posUnknown := false                             ; 矢印で動かす・閉じると、steps では判断できなくなる
     result := "決定"
+    guard := IH_LoopGuard()
     loop {
+        guard.Begin()
         UI_ToolTip("🔀 [アプリ切り替え] " hint "j k l `; / a s d f / 矢印キー：←↑↓→`n変換 / Enter など：決定　" closeHint "：閉じる　Esc / Caps / :：キャンセル"
             . "`nSpace・無変換 + 矢印の割り当て（ホイール含む）：←↑↓→"
             . "`nSpace+g / h：決定　Space+Caps：キャンセル"
             . "`n（" APPSWITCH_IDLE_SEC " 秒操作しなければ決定）")
         h.Start()                                   ; 待ち時間は押すたびに数え直す
         h.Wait()
+        if guard.Tripped() {
+            Send("{Blind}{Esc}")
+            result := "キャンセル"
+            break
+        }
         if (h.EndReason = "Stopped")                ; Space・無変換+矢印のホットキーが矢印を送った
             continue
         key := h.EndKey
@@ -155,17 +180,7 @@ AppSwitcher_Show(reverse := false, pairKey := "") {
             break
         }
     }
-    Send("{Alt up}")
-    IH_waiting := false
-    AppSwitch_hook := ""
-    posUnknown := posUnknown || AppSwitch_moved
-
-    if (result = "決定") {
-        ; 切り替わったウィンドウの中央へカーソルを移し、Ctrl で位置を知らせる波紋を出す
-        _AppSwitcher_MoveCursorToCenter(_AppSwitcher_WaitTarget(startHwnd, steps != 0 || posUnknown))
-        Send("{LCtrl}")
-    }
-    IH_ModeEnd((result = "決定" ? "✅" : "❌") " [アプリ切り替え] " result)
+    return result
 }
 
 _AppSwitcher_IsPlainArrow(key) {
@@ -232,8 +247,9 @@ _AppSwitcher_MoveCursorToCenter(hwnd) {
 ;------------------------------------------------------------------------------
 KEYCYCLE_IDLE_SEC := 3
 
-KeyCycler_Show(title, actions) {
-    IH_ModeBegin()
+KeyCycler_Show(title, actions) => UI_TipFlash(IH_RunMode(_KeyCycler_Run, title, actions))
+
+_KeyCycler_Run(title, actions) {
     h := IH_ChoiceHook(KEYCYCLE_IDLE_SEC)
 
     ; 同じ動作のキーはまとめて表示する（例：次のタブ：f j）
@@ -247,11 +263,15 @@ KeyCycler_Show(title, actions) {
     for label in order
         hint .= label "：" Trim(keysOf[label]) "　"
 
+    guard := IH_LoopGuard()
     loop {
+        guard.Begin()
         UI_ToolTip("📑 [" title "] " hint "`ng / h / v / b / n / Enter / Esc / Caps / Space+Caps：決定"
             . "`n（" KEYCYCLE_IDLE_SEC " 秒操作しなければ決定）")
         h.Start()                                   ; 待ち時間は押すたびに数え直す
         h.Wait()
+        if guard.Tripped()
+            break
         if (h.EndReason = "Timeout")
             break
         key := StrLower(h.EndKey)
@@ -262,7 +282,7 @@ KeyCycler_Show(title, actions) {
         else if (_Switch_IsDecideKey(key) || key = "Escape" || IH_IsCapsKey(key))
             break
     }
-    IH_ModeEnd("✅ [" title "] 決定")
+    return "✅ [" title "] 決定"
 }
 
 ;--- タブ・ページの連続切り替え（Caps → d）-------------------------------------
@@ -298,14 +318,13 @@ TabPageSwitcher_Show() => KeyCycler_Show("タブ・ページ切り替え", TABPA
 ;------------------------------------------------------------------------------
 WINMONITOR_IDLE_SEC := 3
 
-WindowMonitor_Show(reverse := false) {
-    IH_ModeBegin()
+WindowMonitor_Show(reverse := false) => UI_TipFlash(IH_RunMode(_WinMonitor_Run, reverse))
+
+_WinMonitor_Run(reverse) {
     count := MonitorGetCount()
     hwnd := WinExist("A")
-    if !hwnd {
-        IH_ModeEnd("🖥 [モニター移動] 対象のウィンドウがありません")
-        return
-    }
+    if !hwnd
+        return "🖥 [モニター移動] 対象のウィンドウがありません"
 
     triggerKey := IH_HotkeyTrigger(&prefix, (IH_hook.EndKey != "") ? IH_hook.EndKey : IH_hook.Input)
     sameVK := (triggerKey != "") ? GetKeyVK(triggerKey) : 0
@@ -313,14 +332,16 @@ WindowMonitor_Show(reverse := false) {
 
     mon := _WinMonitor_Info(hwnd)                   ; 呼び出した時点では動かさない（キーを押したときに移す）
     moved := false
+    guard := IH_LoopGuard()
     loop {
+        guard.Begin()
         UI_ToolTip("🖥 [モニター移動] モニター " mon.idx " / " count
             . "`n" triggerKey "：次　Shift+" triggerKey "：前　w：大きく（Win+↑）　e：小さく（Win+↓）"
             . "`ng / h / v / b / n / Enter / Esc / Caps / Space+Caps：決定"
             . "`n（" WINMONITOR_IDLE_SEC " 秒操作しなければ決定）")
         h.Start()                                   ; 待ち時間は押すたびに数え直す
         h.Wait()
-        if (h.EndReason = "Timeout")
+        if (h.EndReason = "Timeout" || guard.Tripped())
             break
         key := h.EndKey
         vk := (h.EndReason = "EndKey") ? GetKeyVK(key) : 0
@@ -348,7 +369,7 @@ WindowMonitor_Show(reverse := false) {
     }
     if moved                                        ; 大きさを変えた後の中央へ合わせ直す
         _WinMonitor_Focus(hwnd)
-    IH_ModeEnd("✅ [モニター移動] 決定")
+    return "✅ [モニター移動] 決定"
 }
 
 ; ウィンドウを隣のモニターへ移し、カーソルをそのモニターの中央へ動かす

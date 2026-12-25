@@ -12,10 +12,10 @@ QMV_ITEM_RE := '^\s*this\.Add\("(\w)",\s*"([^"]*)",\s*"([^"]*)",\s*("[^"]*"|\x27
 
 Qmv_IsFile(file) => file = QMV_FILE
 
-; 項目ごとの使用回数（quick_usage.ini）
+; 項目ごとの使用回数（data\quick_usage.ini）
 Qmv_Counts() {
     counts := Map()
-    try txt := IniRead(Set_Root() "\quick_usage.ini", "count")
+    try txt := IniRead(Set_Root() "\data\quick_usage.ini", "count")
     catch
         return counts
     loop parse txt, "`n", "`r"

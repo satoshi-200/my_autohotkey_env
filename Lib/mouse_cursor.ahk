@@ -310,10 +310,17 @@ class MouseBoost {
 
     static _RecoverAfterSleep(event := 0) {
         ; 押されたままの状態が残っていたかを、あとで調べられるように記録する
-        try FileAppend(FormatTime(, "yyyy-MM-dd HH:mm:ss") " " (IsInteger(event) ? "power=0x" Format("{:X}", event) : event)
-            . " shiftHold=" ShiftHold_on " drag=" Mouse_dragging " hold=" Mouse_holdKey " wait=" IH_waiting
-            . " LShift=" GetKeyState("LShift") " LButton=" GetKeyState("LButton") " Ctrl=" GetKeyState("Ctrl") "`n"
-            , A_Temp "\ahk_recover.log", "UTF-8")
+        path := A_Temp "\ahk_recover.log"
+        try {
+            if (FileExist(path) && FileGetSize(path) >= 1048576)
+                FileMove(path, path ".1", true)
+            FileAppend(FormatTime(, "yyyy-MM-dd HH:mm:ss") " " (IsInteger(event) ? "power=0x" Format("{:X}", event) : event)
+                . " shiftHold=" ShiftHold_on " drag=" Mouse_dragging " hold=" Mouse_holdKey " wait=" IH_waiting
+                . " LShift=" GetKeyState("LShift") " LButton=" GetKeyState("LButton") " Ctrl=" GetKeyState("Ctrl") "`n"
+                , path, "UTF-8")
+        } catch OSError as e {
+            OutputDebug("復帰ログの記録に失敗：" e.Message)
+        }
         this._SetScroll(false)
         Mouse_ReleaseTransient()
         IH_ResetAfterPowerResume()
@@ -344,8 +351,9 @@ class MouseBoost {
             this._spaceT := A_TickCount, this._spaceUsed := false
             SpaceScroll_used := false
         }
-        else if (A_ThisHotkey != "" && A_TimeSinceThisHotkey < A_TickCount - this._spaceT)
-            this._spaceUsed := true                     ; 押してから働いたホットキー = 組み合わせ
+        else if (A_TickCount - this._spaceT >= INPUT_MAX_MS
+            || (A_ThisHotkey != "" && A_TimeSinceThisHotkey < A_TickCount - this._spaceT))
+            this._spaceUsed := true                     ; 時間切れ・組み合わせの後は離すまで固定し直さない
         return !this._spaceUsed && !IH_waiting && !Mouse_dragging
     }
 
@@ -568,10 +576,13 @@ Mouse_ShiftClickFocusedItem(hwnd) {
         DllCall("ScreenToClient", "Ptr", target, "Ptr", cp)
         lp := (NumGet(cp, 4, "Short") << 16) | (NumGet(cp, 0, "Short") & 0xFFFF)
         SendInput("{Shift down}")
-        PostMessage(0x204, 0x6, lp, , "ahk_id " target)                 ; WM_RBUTTONDOWN（MK_RBUTTON | MK_SHIFT）
-        PostMessage(0x205, 0x4, lp, , "ahk_id " target)                 ; WM_RBUTTONUP（MK_SHIFT）
-        shown := WinWait("ahk_class #32768", , 1.5)                    ; 拡張メニューは項目を集めるのに時間がかかることがある
-        SendInput("{Shift up}")
+        try {
+            PostMessage(0x204, 0x6, lp, , "ahk_id " target)             ; WM_RBUTTONDOWN（MK_RBUTTON | MK_SHIFT）
+            PostMessage(0x205, 0x4, lp, , "ahk_id " target)             ; WM_RBUTTONUP（MK_SHIFT）
+            shown := WinWait("ahk_class #32768", , 1.5)
+        } finally {
+            SendInput("{Shift up}")
+        }
         if shown
             return true
     }
@@ -707,27 +718,34 @@ Mouse_CancelDrag() {
 Mouse_holdKey := ""
 Mouse_holdDown := false
 Mouse_holdCtrl := false
+Mouse_holdSince := 0
 
 Mouse_HoldLeft(key, ctrl := false) {
-    global Mouse_holdKey, Mouse_holdDown, Mouse_holdCtrl
+    global Mouse_holdKey, Mouse_holdDown, Mouse_holdCtrl, Mouse_holdSince
     if (Mouse_holdKey != "")                            ; キーの連打（リピート）は無視
         return
     Mouse_holdKey := key
-    Mouse_holdCtrl := ctrl
+    Mouse_holdSince := A_TickCount
+    Mouse_holdCtrl := ctrl && !Mouse_dragging
     Mouse_holdDown := !Mouse_dragging
-    if Mouse_dragging {
-        Mouse_ToggleDrag()
-    } else {
-        if ctrl
-            SendInput("{Ctrl down}")
-        Click("Down")
+    try {
+        if Mouse_dragging {
+            Mouse_ToggleDrag()
+        } else {
+            if ctrl
+                SendInput("{Ctrl down}")
+            Click("Down")
+        }
+        SetTimer(Mouse_HoldCheck, 10)
+    } catch {
+        Mouse_ReleaseTransient()
+        throw
     }
-    SetTimer(Mouse_HoldCheck, 10)
 }
 
 Mouse_HoldCheck() {
     global Mouse_holdKey, Mouse_holdDown, Mouse_holdCtrl
-    if GetKeyState(Mouse_holdKey, "P")
+    if (A_TickCount - Mouse_holdSince < INPUT_MAX_MS && GetKeyState(Mouse_holdKey, "P"))
         return
     SetTimer(Mouse_HoldCheck, 0)
     if Mouse_holdDown {

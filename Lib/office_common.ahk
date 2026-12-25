@@ -149,7 +149,8 @@ Office_EditStart() {
         , ctx: "", ctxTick: 0, gAct: "", gTick: 0, space: false}
     st.flushFn := _OfficeEdit_Flush.Bind(st)
     IHM_Run(st, {message: _OfficeEdit_Message, onKey: _OfficeEdit_OnKey, onStart: _OfficeEdit_OnStart
-        , onKeyUp: _OfficeEdit_OnKeyUp, onEnd: (st) => SetTimer(st.flushFn, 0), layers: false, critical: true, tip: OFFICE_EDIT_TIP})
+        , onKeyUp: _OfficeEdit_OnKeyUp, onEnd: (st) => (SetTimer(st.flushFn, 0), st.flushFn := "")
+        , layers: false, critical: true, tip: OFFICE_EDIT_TIP})
 }
 
 _OfficeEdit_OnKeyUp(st, vk, sc) {

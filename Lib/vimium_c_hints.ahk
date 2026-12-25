@@ -31,6 +31,7 @@
 ;   ・Web ページの中身は対象外（ブラウザの拡張機能を使う想定）。Electron 系は最初の問い合わせで中身が
 ;     返らないことがあるので、少なければ一度だけ取り直す
 ;   ・クリックを送る位置は部品の中央（横長の部品は左から最大 120px）。ラベルは文字を隠さないよう、Vimium C と同じく部品の左上に置く
+;   ・Excel（XLMAIN）はセル領域（EXCEL7）の中を対象外にする（ラベルが数百個になり重いため。リボンなどには出る）
 ;   ・ラベルが重なる位置の部品は、小さい方（ボタンを囲む帯や行ではなく、中のボタンやセル）だけに付ける
 ;   ・ラベルの大きさと重なりの判定は、部品のあるモニターの拡大率に合わせる
 ;==============================================================================
@@ -223,7 +224,7 @@ _VimiumC_Act(it, mode) {
         case "ctrl":
             SendInput("{Ctrl down}")
             try MouseClick("Left", it.x, it.y, 1, 0)
-            SendInput("{Ctrl up}")
+            finally SendInput("{Ctrl up}")
             tip := "Ctrl+クリック"
         case "hover":
             MouseMove(it.x, it.y, 0)
@@ -257,9 +258,13 @@ _VimiumC_Gather(scope) {
             Sleep(250)
             rects := VimiumCUIA.Collect(hwnd)
         }
+        skip := _VimiumC_SkipAreas(hwnd)
+        isWeb := InStr(WinGetClass(hwnd), "Chrome_WidgetWin")
         for r in rects {
             w := r.r - r.l, ht := r.b - r.t
             if (w < 6 || ht < 6 || r.r <= vx || r.l >= vr || r.b <= vy || r.t >= vb)
+                continue
+            if _VimiumC_InAreas(skip, r)
                 continue
             key := r.l "," r.t "," r.r "," r.b
             if seen.Has(key)                        ; 同じ位置・大きさの入れ子の部品は 1 つにする
@@ -268,7 +273,14 @@ _VimiumC_Gather(scope) {
             x := Min(Max(r.l + Min(w // 2, 120), vx), vr - 1), y := Min(Max(r.t + ht // 2, vy), vb - 1)
             ; ラベルは Vimium C と同じく部品の左上に置く（クリック点に重ねると部品の文字が隠れる）。クリックする点は x, y のまま
             lx := Min(Max(r.l, vx), vr - 1), ly := Min(Max(r.t, vy), vb - 1)
-            items.Push({x: x, y: y, l: r.l, t: r.t, lx: lx, ly: ly, area: w * ht, s: _VimiumC_MonitorScale(x, y), label: "", ctrl: 0})
+            s := _VimiumC_MonitorScale(x, y)
+            ; Electron 系で折り返したリンクは、矩形が全行を囲む箱になり、左上や中央は文字の外になる。
+            ; 最初の行は右端まで続くので、箱の右端・上端の行を指す
+            if (isWeb && ht > 40 * s && ht < 150 * s && w > 150 * s) {
+                x := Max(r.r - 8 * s, vx), y := Min(r.t + 11 * s, vb - 1)
+                lx := Max(x - 12 * s, vx), ly := Max(r.t, vy)
+            }
+            items.Push({x: x, y: y, l: r.l, t: r.t, lx: lx, ly: ly, area: w * ht, s: s, label: "", ctrl: 0})
         }
     }
     if !items.Length
@@ -308,6 +320,29 @@ _VimiumC_Gather(scope) {
     for i, it in kept
         it.label := labels[i]
     return kept
+}
+
+; ヒントを出さない領域（Excel のセル領域。数百のセルにラベルを出すと重く、セルはカーソルキーで動かせる）。[{l, t, r, b}, …]
+_VimiumC_SkipAreas(hwnd) {
+    areas := []
+    if (WinGetClass(hwnd) != "XLMAIN")
+        return areas
+    for ch in WinGetControlsHwnd(hwnd) {
+        if (WinGetClass(ch) = "EXCEL7") {
+            WinGetPos(&cx, &cy, &cw, &chh, ch)
+            areas.Push({l: cx, t: cy, r: cx + cw, b: cy + chh})
+        }
+    }
+    return areas
+}
+
+; 部品の中心が areas のどれかの中にあるか
+_VimiumC_InAreas(areas, r) {
+    cx := (r.l + r.r) // 2, cy := (r.t + r.b) // 2
+    for a in areas
+        if (cx >= a.l && cx < a.r && cy >= a.t && cy < a.b)
+            return true
+    return false
 }
 
 ; 個数 n 分のラベルを作る（どのラベルも別のラベルの先頭にならない。1 文字と 2 文字が混ざる）

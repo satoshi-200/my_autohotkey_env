@@ -62,6 +62,7 @@ _MG_OnStart(st) {
 _MG_OnEnd(st) {
     global MouseGrid_session
     SetTimer(st.poll, 0)
+    st.poll := ""
     if st.ov
         try st.ov.Destroy()
     MouseGrid_session := ""

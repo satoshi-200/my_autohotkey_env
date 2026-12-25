@@ -39,28 +39,31 @@
 IHM_HELP_DELAY_MS := 1000                 ; 案内の説明を出すまでの、操作のない時間（tip が "corner" / "hidden" のとき）
 IHM_TAP_MS := 300                         ; 親指キーを押して離すまでがこの時間より短く、間に他のキーがなければ「短押し」（opts.onThumbTap）
 
-IHM_Run(st, opts) {
-    IH_ModeBegin()
+IHM_Run(st, opts) => UI_TipFlash(IH_RunMode(_IHM_Run, st, opts))
+
+_IHM_Run(st, opts) {
     st.result := "", st.err := "", st.leftHand := false
     st.held := Map(), st.thumbDown := Map()
     st.hook := InputHook("L0")
+    st.hook.Timeout := INPUT_MAX_MS / 1000
     st.idle := IHM_Finish.Bind(st, "timeout")
     st.tipPos := opts.HasProp("tip") ? opts.tip : "cursor"
     st.helpDelayMs := opts.HasProp("helpDelayMs") ? opts.helpDelayMs : IHM_HELP_DELAY_MS
     st.helpFn := _IHM_ShowHelp.Bind(st)
     st.tipText := ["", ""]
     idleMs := (opts.HasProp("idleSec") ? opts.idleSec : IH_TIMEOUT_SEC) * 1000
-    st.hook.KeyOpt("{All}", "NS")                   ; すべてのキーを通知し、アプリには渡さない
-    st.hook.OnKeyDown := _IHM_OnKeyDown.Bind(st, opts, idleMs)
-    st.hook.OnKeyUp := _IHM_OnKeyUp.Bind(st, opts)
-    _IHM_MarkHeld(st)
     try {
+        st.hook.KeyOpt("{All}", "NS")               ; すべてのキーを通知し、アプリには渡さない
+        st.hook.OnKeyDown := _IHM_Dispatch.Bind(st, _IHM_OnKeyDown.Bind(st, opts, idleMs))
+        st.hook.OnKeyUp := _IHM_Dispatch.Bind(st, _IHM_OnKeyUp.Bind(st, opts))
+        _IHM_MarkHeld(st)
         if opts.HasProp("onStart")
             opts.onStart.Call(st)
         if (st.result = "") {                       ; onStart で終えている（例：部品が見つからない）ときは待たない
             SetTimer(st.idle, -idleMs)
             st.hook.Start()
-            st.hook.Wait()
+            if (st.hook.Wait() = "Timeout")
+                st.result := "timeout"
         }
     }
     catch as e {
@@ -71,10 +74,25 @@ IHM_Run(st, opts) {
         SetTimer(st.idle, 0)
         SetTimer(st.helpFn, 0)
         st.hook.Stop()
+        ; st を Bind したコールバックとの循環参照を切る
+        st.hook.OnKeyDown := st.hook.OnKeyUp := ""
+        st.idle := st.helpFn := ""
         if opts.HasProp("onEnd")
             opts.onEnd.Call(st)
     }
-    IH_ModeEnd(opts.message.Call(st))
+    return opts.message.Call(st)
+}
+
+; キー通知は Wait とは別スレッドで呼ばれるので、そこでの例外はここで受けて待ちを終える。
+_IHM_Dispatch(st, handler, h, vk, sc) {
+    if (st.result != "")
+        return
+    try handler(h, vk, sc)
+    catch as e {
+        st.err := e.Message
+        st.result := "error"
+        h.Stop()
+    }
 }
 
 ; 結果を決めて待ちを終える（最初に決めた結果を残す）
@@ -121,8 +139,6 @@ _IHM_OnKeyDown(st, opts, idleMs, h, vk, sc) {
     if (opts.HasProp("critical") && opts.critical)
         Critical()
     SetTimer(st.idle, -idleMs)                      ; 待ち時間は押すたびに数え直す
-    if (st.result != "")
-        return
     if (opts.HasProp("layers") && !opts.layers) {
         opts.onKey.Call(st, {sc: sc, vk: vk, name: _IHM_KeyName(vk, sc), raw: true})
         return

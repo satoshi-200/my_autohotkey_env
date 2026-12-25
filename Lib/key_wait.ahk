@@ -5,7 +5,7 @@
 ;   IH_hook          入力待ちで共有する InputHook
 ;   IH_waiting       待機中フラグ（待機中は各レイヤーのホットキーを止める）
 ;   IH_WaitNext()    次のキーを 1 つ待ち、キャンセル・タイムアウトを判定する
-;   IH_ModeBegin() / IH_ModeEnd()  独自の InputHook を使うモードの開始・終了処理
+;   IH_RunMode()     独自の InputHook を使うモードの開始・終了処理
 ;   IH_HotkeyTrigger() / IH_ChoiceHook() / IH_IsCancelKey()  そのモードで使う部品（ファイルの末尾）
 ;   IH_LayerSc()     変換+g や Space+s のような「別のキーを送る割り当て」を、モードでもそのキーとして扱う
 ;   IH_SpaceAChar()  Space+A の表（右手側の文字を左手で入力）を、モードから引く
@@ -34,12 +34,18 @@ IH_hook.KeyOpt("{Esc}{sc03A}", "ES")
 
 ; 次のキーを 1 つ待つ。endKeys は文字の代わりに受け付ける特殊キー。キャンセル・タイムアウトなら false
 IH_WaitNext(mode, hint := "", endKeys := "", capsIsKey := false) {
-    IH_TipWaiting(mode, hint)
-    if (endKeys != "")
-        IH_hook.KeyOpt(endKeys, "ES")
-    IH_hook.Start()
-    IH_hook.Wait()
-    return !IH_EndWait(mode, capsIsKey)
+    global IH_waiting
+    try {
+        IH_TipWaiting(mode, hint)
+        if (endKeys != "")
+            IH_hook.KeyOpt(endKeys, "ES")
+        IH_hook.Start()
+        IH_hook.Wait()
+        return !IH_EndWait(mode, capsIsKey)
+    } finally {
+        IH_waiting := false
+        IH_hook.Stop()
+    }
 }
 
 ; いま何のキー待ちかをツールチップで表示する
@@ -60,9 +66,24 @@ IH_StopWithKey(key) {
     IH_hook.Stop()
 }
 
+; 入力待ちを繰り返すモードの安全弁。キーの押しっぱなしの誤認などで待たずに回り続ける・終わらない状態を検知して、抜けさせる。
+;   g := IH_LoopGuard()   ループの前に作る
+;   g.Begin()             ループの先頭で呼ぶ
+;   if g.Tripped() break  h.Wait() の直後で呼ぶ（true なら、呼び出し側が後始末をして抜ける）
+class IH_LoopGuard {
+    __New(maxMs := INPUT_MAX_MS, maxSpin := 40, spinMs := 15) {
+        this.start := A_TickCount, this.maxMs := maxMs, this.maxSpin := maxSpin, this.spinMs := spinMs
+        this.spin := 0, this.t := A_TickCount
+    }
+    Begin() => this.t := A_TickCount
+    Tripped() {
+        this.spin := (A_TickCount - this.t < this.spinMs) ? this.spin + 1 : 0
+        return this.spin >= this.maxSpin || A_TickCount - this.start > this.maxMs
+    }
+}
+
 ; 入力待ちの終了処理。受け付けたキーを表示し、キャンセルされたら true を返す（capsIsKey：Caps をキャンセルではなくキーとして受ける）
 IH_EndWait(mode, capsIsKey := false) {
-    global IH_waiting
     endKey := IH_EndKeyOf()
     cancelled := ""
     if (IH_hook.EndReason = "Timeout")
@@ -71,8 +92,6 @@ IH_EndWait(mode, capsIsKey := false) {
         cancelled := "キャンセル"
     else if (endKey = "Space" && IH_CapsWhileSpaceHeld())
         cancelled := "キャンセル"
-    IH_waiting := false
-
     if (cancelled != "")
         UI_TipFlash("❌ [" mode "] " cancelled)
     else
@@ -112,16 +131,20 @@ IH_KeyWhileSpaceHeld() {
     return (h.EndReason = "EndKey") ? h.EndKey : ""
 }
 
-; 独自の InputHook を使うモードの開始（ほかのレイヤーを止め、呼び出し元の消去タイマーを止める）
-IH_ModeBegin() {
-    global IH_waiting := true
+; 終了処理や表示の組み立てで例外が出ても、レイヤーを元に戻す。
+IH_RunMode(action, args*) {
+    global IH_waiting
     SetTimer(UI_TipClear, 0)
-}
-
-; 独自の InputHook を使うモードの終了（結果を短く表示する）
-IH_ModeEnd(message) {
-    global IH_waiting := false
-    UI_TipFlash(message)
+    previous := IH_waiting
+    IH_waiting := true
+    try {
+        result := action(args*)
+    } finally {
+        IH_waiting := previous
+        if !IsSet(result)
+            UI_TipClear()
+    }
+    return result
 }
 
 ;------------------------------------------------------------------------------

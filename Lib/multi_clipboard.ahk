@@ -97,10 +97,17 @@ _Clip_Pick(mode) {
     target := WinExist("A")
     st := {keys: keys, sel: 1, cells: [], picked: "", cancelled: false, hook: 0}
     g := _Clip_PickerGui(mode, st)
-    g.Show("AutoSize Center")
-    _Clip_Paint(st, st.sel, CLIP_C_SEL)
-    _Clip_WaitPick(st)
-    g.Destroy()
+    try {
+        g.Show("AutoSize Center")
+        _Clip_Paint(st, st.sel, CLIP_C_SEL)
+        _Clip_WaitPick(st)
+    } finally {
+        if st.hook {
+            st.hook.Stop()
+            st.hook.OnKeyDown := ""
+        }
+        g.Destroy()
+    }
 
     ; コピー・貼り付けが元のウィンドウに届くように戻す
     if target {
@@ -157,6 +164,7 @@ _Clip_PickerGui(mode, st) {
 ; キーを待ち、選ばれた箱を st.picked に入れる。矢印は終了キーにせず通知だけ受ける（入力待ちを張り直す間にキーを取りこぼさないため）
 _Clip_WaitPick(st) {
     hook := st.hook := InputHook("L1")
+    hook.Timeout := INPUT_MAX_MS / 1000
     hook.KeyOpt("{Esc}{Enter}{NumpadEnter}", "E")
     hook.KeyOpt("{Up}{Down}{Left}{Right}", "N")
     hook.OnKeyDown := (h, vk, sc) => _Clip_Move(st, vk)

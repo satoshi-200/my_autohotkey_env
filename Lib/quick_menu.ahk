@@ -85,7 +85,7 @@ class QuickPalette {
     ;--- 設定 -----------------------------------------------------------------
     static MENU_TIMEOUT_MS := 15000  ; 操作がないとき自動で閉じるまでの時間 [ms]（0 で無効）
 
-    static USAGE_FILE := A_ScriptDir "\quick_usage.ini"   ; 項目ごとの使用回数（メニューの表示順に使う）
+    static USAGE_FILE := A_ScriptDir "\data\quick_usage.ini"   ; 項目ごとの使用回数（メニューの表示順に使う）
 
     ;--- カテゴリ（登録順。メニューでは使用回数の多い順に並べ替える）----------------
     static Cats := [
@@ -368,7 +368,10 @@ class QuickPalette {
     static _CountUp(it) {
         n := this._count.Get(it.tag, 0) + 1
         this._count[it.tag] := n
-        try IniWrite(n, this.USAGE_FILE, "count", it.tag)
+        try {
+            DirCreate(A_ScriptDir "\data")
+            IniWrite(n, this.USAGE_FILE, "count", it.tag)
+        }
     }
 
     ; 使用回数の多い順に並べ替える（同数なら元の順を保つ）。score は要素から回数を返す関数

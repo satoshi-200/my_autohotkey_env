@@ -57,6 +57,18 @@ k::          Cap_session.wheel++
 l::          Cap_session.wheel := Max(0, Cap_session.wheel - 1)
 #HotIf
 
+; 選択していないときは、通常のクリックや文字入力が撮影用の条件判定を待たないようにする。
+_Cap_SelectionKeys(false)
+_Cap_SelectionKeys(enabled) {
+    HotIf("IsObject(Cap_session)")
+    try {
+        for key in ["LButton", "RButton", "WheelUp", "WheelDown", "Enter", "g", "h", "k", "l"]
+            Hotkey(key, enabled ? "On" : "Off")
+    } finally {
+        HotIf()
+    }
+}
+
 ;------------------------------------------------------------------------------
 ; 呼び出し口
 ;------------------------------------------------------------------------------
@@ -144,11 +156,14 @@ _Cap_Run(mode, trim := false, pin := false) {
     Sleep(CAP_DELAY_MS)
     vx := SysGet(76), vy := SysGet(77), vw := SysGet(78), vh := SysGet(79)
     live := (mode = "window")                                   ; 選ぶ間に画面が変わるモードは、決定後に撮り直す
-    snap := live ? 0 : _Cap_Grab(vx, vy, vw, vh)                ; それ以外は、見ていた状態を撮る
     st := {mode: mode, down: false, keyDown: false, cancel: false, wheel: 0, x0: 0, y0: 0, hwnd: 0, dim: 0, frame: _Cap_FrameNew()}
+    cancel := () => st.cancel := true
     Cap_session := st
-    rc := 0
+    rc := snap := 0
     try {
+        snap := live ? 0 : _Cap_Grab(vx, vy, vw, vh)
+        SetTimer(cancel, -INPUT_MAX_MS)
+        _Cap_SelectionKeys(true)
         switch mode {
             case "region": rc := _Cap_PickRegion(st, vx, vy, vw, vh)
             case "window": rc := _Cap_PickHover(st, _Cap_KeyMouse, _Cap_HoverWindow
@@ -156,12 +171,18 @@ _Cap_Run(mode, trim := false, pin := false) {
             case "area":   rc := _Cap_PickHover(st, _Cap_KeyMouse, _Cap_HoverArea
                 , "クリック / Enter / G / H（Space+）：この領域を撮影　K / ホイール↑：外側へ　L / ホイール↓：内側へ")
         }
+    } catch {
+        if snap
+            DllCall("DeleteObject", "Ptr", snap)
+        throw
     } finally {
         Cap_session := ""
+        SetTimer(cancel, 0)
         ToolTip(, , , TIP_ID_CAPTURE)
         for g in [st.dim, st.frame]
             if g
                 g.Destroy()
+        _Cap_SelectionKeys(false)
     }
 
     if (rc && mode = "window") {                                ; 隠れた部分も撮れるよう、前面に出して撮り直す

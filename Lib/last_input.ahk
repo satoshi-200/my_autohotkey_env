@@ -236,8 +236,11 @@ LastInput_spaceUsed := false                 ; 押している間に、組み合
 LastInput_SpaceTap() {
     start := A_TickCount
     if GetKeyState("vk20", "P") {                   ; Shift などを押していると、離す前（押した時点）に働く。離すまで待ち、組み合わせを使ったら送らない
-        while GetKeyState("vk20", "P")
+        while GetKeyState("vk20", "P") {
+            if (A_TickCount - start >= INPUT_MAX_MS)
+                return
             Sleep(10)
+        }
         if (A_TimeSinceThisHotkey < A_TickCount - start || (SPACE_LONG_MS > 0 && A_TickCount - start >= SPACE_LONG_MS))
             return
     }

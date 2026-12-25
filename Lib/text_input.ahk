@@ -43,7 +43,7 @@ _Ime_Tip(text) {
 Text_CapitalizeNext() => SetTimer(_Text_CapitalizeNext, -1)
 
 _Text_CapitalizeNext() {
-    h := InputHook("L1 M")
+    h := InputHook("L1 M T" IH_TIMEOUT_SEC)
     h.KeyOpt("{Esc}", "ES")                         ; Esc で取り消し
     h.Start()
     h.Wait()

@@ -29,13 +29,14 @@ Chord_Nop(*) {
 
 ; 両方を押している間、割り当てのないキーも何も起こさないようにする。
 ; 割り当てのあるキー（chord_*.ahk の行）は先に読み込まれているので、そちらが優先される
+; Insert は止めない（再読み込みと、rescue.ahk の非常口 Win+Insert を、両方押したままと誤認していても効かせる）
 Chord_InstallCatchAll() {
     keys := Map()
     keys.CaseSense := false
     for k in StrSplit("abcdefghijklmnopqrstuvwxyz1234567890")
         keys[k] := 1
     for k in ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "Up", "Down", "Left", "Right"
-        , "Home", "End", "PgUp", "PgDn", "Insert", "Delete", "BackSpace", "Enter", "Tab"]
+        , "Home", "End", "PgUp", "PgDn", "Delete", "BackSpace", "Enter", "Tab"]
         keys[k] := 1
     src := ""
     try src := KP_Read("hold_keys.ahk")

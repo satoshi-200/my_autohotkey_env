@@ -8,6 +8,7 @@
 Persistent                                ; 常駐させる
 #SingleInstance Force                     ; 再実行したら確認なしで入れ替える
 #UseHook                                  ; RegisterHotkey を使わず、フックでホットキーを定義する（反応速度のため）
+#HotIfTimeout 100                         ; 本体が応答しないときは、条件 1 つにつき 100ms で判定を打ち切る
 ListLines False
 KeyHistory 20                             ; 不具合の調査用にキー履歴を残す
 ProcessSetPriority("High")
@@ -15,17 +16,35 @@ SendMode("Input")
 CoordMode("Mouse", "Screen")
 DllCall("SetThreadDpiAwarenessContext", "Ptr", -4, "Ptr")  ; Per-Monitor v2：座標を物理ピクセルで扱う
 
+INPUT_MAX_MS := 120000                    ; 入力を奪うモードの上限。キーのリピートでも延長しない
+
 ; Windows は、反応の遅れたキーボードフックを黙って外す（外れるとホットキーが全部効かなくなる）。
 ; 入力が止まっているときに、定期的にフックを入れ直して自動で復旧させる。
 SetTimer(Hook_Refresh, 30000)
 Hook_Refresh() {
     if (A_TimeIdlePhysical < 3000)
         return
-    for k in ["vk1C", "vk1D", "vk20", "LShift", "RShift", "LCtrl", "RCtrl", "LAlt", "RAlt", "LWin", "RWin"]
+    for k in ["LShift", "RShift", "LCtrl", "RCtrl", "LAlt", "RAlt", "LWin", "RWin"]
         if GetKeyState(k, "P")
             return
+    ; 離しを取りこぼすとフック自身の押下記録が更新されない。長い無操作の後は再設定を優先する。
+    if (A_TimeIdlePhysical < 30000) {
+        for k in ["vk1C", "vk1D", "vk20", "LButton", "RButton", "MButton"]
+            if GetKeyState(k, "P")
+                return
+    }
     InstallKeybdHook(true, true)
     InstallMouseHook(true, true)
+}
+
+; 物理的には離れているのに、論理的に押されたままのキー（Alt+Tab 一覧の Alt など）を、起動時と終了時に離す。
+; 異常終了や再読み込みで押しっぱなしが残り、クリックなどが効かなくなるのを防ぐ。
+Mods_ReleaseStuck()
+OnExit((*) => Mods_ReleaseStuck())
+Mods_ReleaseStuck() {
+    for k in ["LAlt", "RAlt", "LCtrl", "RCtrl", "LShift", "RShift", "LWin", "RWin"]
+        if (GetKeyState(k) && !GetKeyState(k, "P"))
+            Send("{Blind}{" k " up}")
 }
 
 ;--- 共通の定数 -----------------------------------------------------------------
